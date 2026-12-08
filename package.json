@@ -1,0 +1,13 @@
+{
+  "name": "vibrantcalmness",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "db:init": "node server/src/dev.js --db-only",
+    "start": "node server/src/dev.js",
+    "dev": "node server/src/dev.js"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
