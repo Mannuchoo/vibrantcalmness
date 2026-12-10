@@ -284,7 +284,7 @@ export default function ListingDetails({ itemType, itemId }) {
                 {pairedExperiencesError && <p className="listing-review-error" role="status">{pairedExperiencesError}</p>}
                 <div className="grid grid-3">
                   {pairedExperiences.map((experience) => (
-                    <Link key={experience.slug} href={`/experiences/${encodeURIComponent(experience.slug)}`}
+                    <Link key={experience.slug} href={`/experience?slug=${encodeURIComponent(experience.slug)}`}
                       className="card" style={{ display: "grid", gap: 8, padding: 16, textDecoration: "none" }}>
                       <span className="pill pill-royal" style={{ justifySelf: "start" }}>{experience.category}</span>
                       <strong className="f-display text-ink" style={{ fontSize: 17 }}>{experience.title}</strong>

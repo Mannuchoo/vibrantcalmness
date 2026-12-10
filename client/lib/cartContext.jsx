@@ -141,10 +141,11 @@ export function CartProvider({ children }) {
   useEffect(() => {
     return () => {
       const sid = localStorage.getItem(STORAGE_SESSION);
-      if (sid) {
+      const baseUrl = apiBaseUrl();
+      if (sid && baseUrl) {
         const payload = JSON.stringify({ sessionId: sid });
         navigator.sendBeacon(
-          `${apiBaseUrl()}/locks/release`,
+          `${baseUrl}/locks/release`,
           payload
         );
       }

@@ -133,7 +133,7 @@ function ExperiencesContent() {
                 </div>
               </div>
             </div>
-            <Link href={`/experiences/${encodeURIComponent(experience.slug)}`}
+            <Link href={`/experience?slug=${encodeURIComponent(experience.slug)}`}
               className="btn-ocean f-mono"
               style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 48, padding: 12, textDecoration: "none", fontSize: 11, textTransform: "uppercase" }}>
               View details &amp; book <Compass size={15} aria-hidden="true" /><ArrowRight size={15} aria-hidden="true" />

@@ -114,7 +114,7 @@ export default function Destinations() {
                   {pairedExperiences.length ? (
                     <div style={{ display: "grid", gap: 8 }}>
                       {pairedExperiences.map((experience) => (
-                        <Link key={experience.slug} href={`/experiences/${encodeURIComponent(experience.slug)}`}
+                        <Link key={experience.slug} href={`/experience?slug=${encodeURIComponent(experience.slug)}`}
                           className="card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: 10, textDecoration: "none" }}>
                           <span>
                             <strong className="text-ink" style={{ display: "block", fontSize: 13 }}>{experience.title}</strong>

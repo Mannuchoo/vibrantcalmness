@@ -14,7 +14,7 @@ export default function Footer() {
       <div className="max-w-5 grid footer-content">
         <div>
           <Link href="/" className="footer-brand" aria-label="Vibrantcalmness home">
-            <Image src="/vibrantcalmnesslogo.jpg" alt="Vibrantcalmness" width={52} height={52} />
+            <Image src={`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/vibrantcalmnesslogo.jpg`} alt="Vibrantcalmness" width={52} height={52} />
           </Link>
         </div>
         <div className="f-mono text-cream-90" style={{ fontSize: 12, lineHeight: 1.8, textTransform: "uppercase" }}>

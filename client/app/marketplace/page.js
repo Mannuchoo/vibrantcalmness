@@ -18,7 +18,12 @@ export default function Marketplace() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    fetch(`${apiBaseUrl()}/commodities`)
+    const baseUrl = apiBaseUrl();
+    if (!baseUrl) {
+      setMessage("The marketplace backend is not connected to this preview yet.");
+      return;
+    }
+    fetch(`${baseUrl}/commodities`)
       .then(async (response) => {
         if (!response.ok) throw new Error("Could not load the marketplace.");
         setProducts(await response.json());
@@ -39,9 +44,11 @@ export default function Marketplace() {
   useEffect(() => {
     const orderId = order?.order?.id;
     if (!orderId || order.payment?.prompt_status !== "sent") return undefined;
+    const baseUrl = apiBaseUrl();
+    if (!baseUrl) return undefined;
     const timer = setInterval(async () => {
       try {
-        const response = await fetch(`${apiBaseUrl()}/orders/${orderId}`);
+        const response = await fetch(`${baseUrl}/orders/${orderId}`);
         const status = await response.json();
         if (!response.ok) throw new Error(status.error || "Could not refresh payment status.");
         setOrder((current) => ({
@@ -88,7 +95,9 @@ export default function Marketplace() {
     setBusy(true);
     setMessage("");
     try {
-      const response = await fetch(`${apiBaseUrl()}/orders`, {
+      const baseUrl = apiBaseUrl();
+      if (!baseUrl) throw new Error("The marketplace backend is not connected to this preview yet.");
+      const response = await fetch(`${baseUrl}/orders`, {
         method: "POST",
         headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
         body: JSON.stringify({ items: selected, phone, ...coordinates, paymentOption }),

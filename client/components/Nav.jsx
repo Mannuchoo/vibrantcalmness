@@ -79,7 +79,7 @@ export default function Nav() {
     <header className="site-header">
       <div className="site-nav">
         <Link href="/" className="brand-group" aria-label="Vibrantcalmness home">
-          <Image src="/vibrantcalmnesslogo.jpg" alt="Vibrantcalmness" width={52} height={52} priority />
+          <Image src={`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/vibrantcalmnesslogo.jpg`} alt="Vibrantcalmness" width={52} height={52} priority />
           <span>Vibrantcalmness</span>
         </Link>
 

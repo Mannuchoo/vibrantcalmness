@@ -1,4 +1,8 @@
-const CONFIGURED_API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api";
+const CONFIGURED_API_URL = process.env.NEXT_PUBLIC_API_URL ||
+  (process.env.NODE_ENV === "development" ? "http://localhost:4000/api" : "");
+
+const API_NOT_CONFIGURED_MESSAGE =
+  "The backend API is not connected to this preview yet. Deploy the backend and set NEXT_PUBLIC_API_URL.";
 
 function isLoopback(hostname) {
   const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
@@ -6,6 +10,7 @@ function isLoopback(hostname) {
 }
 
 export function apiBaseUrl() {
+  if (!CONFIGURED_API_URL) return "";
   if (typeof window === "undefined") return CONFIGURED_API_URL;
   const configured = new URL(CONFIGURED_API_URL, window.location.origin);
   if (!isLoopback(configured.hostname) || isLoopback(window.location.hostname)) {
@@ -26,7 +31,9 @@ function qs(obj) {
 }
 
 async function request(path, options = {}) {
-  const res = await fetch(`${apiBaseUrl()}${path}`, {
+  const baseUrl = apiBaseUrl();
+  if (!baseUrl) throw new Error(API_NOT_CONFIGURED_MESSAGE);
+  const res = await fetch(`${baseUrl}${path}`, {
     ...options,
     headers: { "Content-Type": "application/json", ...(options.headers || {}) },
   });
@@ -46,7 +53,9 @@ export { qs };
 export const mediaUrl = (url) => {
   if (typeof url !== "string" || !url.trim()) return "";
   if (/^(https?:|data:|blob:)/i.test(url)) return url;
-  const origin = new URL(apiBaseUrl(), typeof window === "undefined" ? "http://localhost:3000" : window.location.origin).origin;
+  const baseUrl = apiBaseUrl();
+  if (!baseUrl) return "";
+  const origin = new URL(baseUrl, typeof window === "undefined" ? "http://localhost:3000" : window.location.origin).origin;
   return `${origin}${url.startsWith("/") ? "" : "/"}${url}`;
 };
 

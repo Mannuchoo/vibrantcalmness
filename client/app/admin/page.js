@@ -115,11 +115,15 @@ const EMPTY_ITEM = {
 const EMPTY_ACTIVITY = { id: "", name: "", description: "", isActive: true };
 
 async function adminRequest(path, token, options = {}) {
+  const baseUrl = apiBaseUrl();
+  if (!baseUrl) {
+    throw new Error("The admin API is unavailable until the backend is deployed and configured.");
+  }
   const headers = { Authorization: `Bearer ${token}`, ...(options.headers || {}) };
   if (!(typeof FormData !== "undefined" && options.body instanceof FormData)) {
     headers["Content-Type"] = "application/json";
   }
-  const response = await fetch(`${apiBaseUrl()}${path}`, { ...options, headers });
+  const response = await fetch(`${baseUrl}${path}`, { ...options, headers });
   const payload = response.status === 204 ? null : await response.json();
   if (!response.ok) {
     const error = new Error(payload?.error || "Admin request failed.");
@@ -164,7 +168,7 @@ async function fetchAdminView(tabId, token) {
 function BrandMark({ compact = false }) {
   return (
     <span className={`admin-brand ${compact ? "compact" : ""}`}>
-      <Image src="/vibrantcalmnesslogo.jpg" alt="" width={48} height={48} priority />
+      <Image src={`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/vibrantcalmnesslogo.jpg`} alt="" width={48} height={48} priority />
       <span className="f-display">Vibrant calmness</span>
     </span>
   );
