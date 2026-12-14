@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   CalendarDays,
+  Camera,
   Compass,
   Hotel,
   MapPin,
@@ -21,6 +22,7 @@ const destinations = [
   { href: "/book", label: "Book", Icon: CalendarDays, tone: "tone-coral" },
   { href: "/cart", label: "Cart", Icon: ShoppingCart, tone: "tone-rose" },
   { href: "/admin", label: "Admin", Icon: ShieldCheck, tone: "tone-violet" },
+  { href: "/photography", label: "Photography", Icon: Camera, tone: "tone-blue" },
 ];
 
 export default function HomeIconFolder() {
@@ -113,7 +115,9 @@ export default function HomeIconFolder() {
                   className="admin-feature-card home-folder-tile"
                   onClick={() => setOpen(false)}
                 >
-                  <span className={`icon-tile ${tone}`}><Icon aria-hidden="true" /></span>
+                  <span className={`icon-tile ${tone}`}>
+                    <Icon aria-hidden="true" data-lucide={label === "Photography" ? "camera" : undefined} />
+                  </span>
                   <span className="admin-feature-copy"><strong>{label}</strong></span>
                 </Link>
               ))}

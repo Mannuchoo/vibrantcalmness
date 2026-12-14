@@ -3,12 +3,17 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { MapPin } from "lucide-react";
+import { Camera, MapPin } from "lucide-react";
 import Badge from "../../components/Badge.jsx";
 import { api, currency } from "../../lib/api.js";
 import { DESTINATIONS } from "../../lib/destinations.js";
 
 const LOCS = ["all", "Shanzu", "Watamu", "Diani", "Mombasa", "Naivasha"];
+const STAY_PHOTOS = [
+  "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1200&q=80",
+  "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=80",
+  "https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=1200&q=80",
+];
 
 export default function Stays() {
   return (
@@ -87,8 +92,16 @@ function StaysContent() {
       )}
 
       <div className="grid grid-2">
-        {properties.map((p) => (
+        {properties.map((p, index) => {
+          const propertyPhoto = p.image_url || p.photos?.[0]?.url || STAY_PHOTOS[index % STAY_PHOTOS.length];
+          return (
           <div key={p.id} className="card" style={{ overflow: "hidden", display: "flex", flexDirection: "column" }}>
+            <div className="stay-card-image">
+              <img src={propertyPhoto} alt={`${p.name} property`} loading="lazy" />
+              {p.shot_by_vibrantcalmness && (
+                <span className="stay-photo-proof"><Camera size={14} aria-hidden="true" />Shot by Vibrantcalmness</span>
+              )}
+            </div>
             <div style={{ padding: 20, flex: 1 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
                 <Badge>{p.type}</Badge>
@@ -103,7 +116,8 @@ function StaysContent() {
               Request to book
             </Link>
           </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

@@ -316,6 +316,133 @@ CREATE INDEX IF NOT EXISTS idx_experiences_destination_active
   ON experiences(destination_slug, is_active, category);
 
 ---------------------------------------------------------------------------
+-- PHOTOGRAPHY — coastal sessions for guests and property shoots for hosts
+---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS photography_packages (
+  id              SERIAL PRIMARY KEY,
+  slug            VARCHAR(120) UNIQUE NOT NULL,
+  audience        VARCHAR(20) NOT NULL CHECK (audience IN ('tourist', 'host')),
+  destination_slug VARCHAR(120) REFERENCES destinations(slug) ON DELETE SET NULL,
+  title           VARCHAR(180) NOT NULL,
+  summary         TEXT NOT NULL,
+  duration_hours  NUMERIC(4,1) NOT NULL CHECK (duration_hours > 0),
+  price_kes       NUMERIC(10,2) NOT NULL CHECK (price_kes > 0),
+  deliverables    TEXT[] NOT NULL DEFAULT '{}',
+  time_slots      TEXT[] NOT NULL DEFAULT '{"07:30 AM (Morning Light)", "04:30 PM (Golden Hour)"}',
+  sample_images   TEXT[] NOT NULL DEFAULT '{}',
+  is_active       BOOLEAN NOT NULL DEFAULT TRUE
+);
+CREATE INDEX IF NOT EXISTS idx_photography_packages_audience_active
+  ON photography_packages(audience, is_active, destination_slug);
+
+INSERT INTO photography_packages
+  (slug, audience, destination_slug, title, summary, duration_hours, price_kes,
+   deliverables, time_slots, sample_images, is_active)
+VALUES
+  (
+    'golden-hour-beach-reef-portrait-session', 'tourist', NULL,
+    'Golden Hour Beach & Reef Portrait Session',
+    'A relaxed coastal portrait session along Diani or Shanzu, planned around soft light and your preferred beach access.',
+    1.5, 12500.00,
+    ARRAY['12 edited high-resolution images', 'Private 90-minute session', 'Online gallery delivered within 5 days'],
+    ARRAY['07:30 AM (Morning Light)', '04:30 PM (Golden Hour)'],
+    ARRAY[
+      'https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=700&q=80',
+      'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=700&q=80',
+      'https://images.unsplash.com/photo-1473116763249-2faaef81ccda?auto=format&fit=crop&w=700&q=80'
+    ], TRUE
+  ),
+  (
+    'mida-creek-sunset-boardwalk-editorial-shoot', 'tourist', 'watamu',
+    'Mida Creek Sunset & Boardwalk Editorial Shoot',
+    'A warm, editorial-style portrait walk through the Mida Creek boardwalk and its mangrove sunset viewpoints.',
+    2.0, 16500.00,
+    ARRAY['18 edited high-resolution images', 'Private two-hour session', 'Boardwalk meeting-point coordination'],
+    ARRAY['04:30 PM (Golden Hour)'],
+    ARRAY[
+      'https://images.unsplash.com/photo-1473116763249-2faaef81ccda?auto=format&fit=crop&w=700&q=80',
+      'https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=700&q=80',
+      'https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=700&q=80'
+    ], TRUE
+  ),
+  (
+    'family-honeymoon-coastal-story', 'tourist', NULL,
+    'Family & Honeymoon Coastal Story',
+    'An easy-paced photo story for couples and families, with candid moments, gentle direction and time to enjoy the coast.',
+    2.0, 18500.00,
+    ARRAY['20 edited high-resolution images', 'Private two-hour session', 'Up to 6 guests', 'Online gallery delivered within 5 days'],
+    ARRAY['07:30 AM (Morning Light)', '04:30 PM (Golden Hour)'],
+    ARRAY[
+      'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=700&q=80',
+      'https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=700&q=80',
+      'https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=700&q=80'
+    ], TRUE
+  ),
+  (
+    'personal-coastal-photoshoot', 'tourist', NULL,
+    'Personal Coastal Photoshoot',
+    'A private coastal session available as an optional add-on to a Vibrantcalmness stay.',
+    1.5, 9500.00,
+    ARRAY['12 edited high-resolution images', 'Private 90-minute session', 'Online gallery delivered within 5 days'],
+    ARRAY['07:30 AM (Morning Light)', '04:30 PM (Golden Hour)'],
+    ARRAY[
+      'https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=700&q=80',
+      'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=700&q=80',
+      'https://images.unsplash.com/photo-1473116763249-2faaef81ccda?auto=format&fit=crop&w=700&q=80'
+    ], TRUE
+  ),
+  (
+    'apartment-listing-shoot', 'host', NULL,
+    '1–2 Bedroom Apartment Listing Shoot',
+    'Bright, accurate listing photography designed to help guests understand the layout and feel of your apartment.',
+    2.0, 18000.00,
+    ARRAY['25 edited interior and detail photos', 'Daylight room-by-room coverage', 'Web-ready image set'],
+    ARRAY['09:00 AM (Daylight)', '02:00 PM (Daylight)'],
+    ARRAY[
+      'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=700&q=80',
+      'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=700&q=80',
+      'https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=700&q=80'
+    ], TRUE
+  ),
+  (
+    'luxury-coastal-villa-interior-twilight-shoot', 'host', NULL,
+    'Luxury Coastal Villa Interior & Twilight Shoot',
+    'A comprehensive villa shoot covering interiors, outdoor living spaces and blue-hour twilight details.',
+    4.0, 38000.00,
+    ARRAY['45 edited high-resolution photos', 'Interior and exterior coverage', 'Twilight hero image set', 'Web-ready image delivery'],
+    ARRAY['02:00 PM (Daylight)', '04:30 PM (Twilight)'],
+    ARRAY[
+      'https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=700&q=80',
+      'https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3?auto=format&fit=crop&w=700&q=80',
+      'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=700&q=80'
+    ], TRUE
+  ),
+  (
+    'aerial-drone-walkthrough-reel', 'host', NULL,
+    'Aerial Drone & Walkthrough Reel',
+    'A polished visual package combining an aerial property overview with a short, guided walkthrough reel.',
+    3.0, 32000.00,
+    ARRAY['12 edited aerial stills', '45-second walkthrough reel', 'Property approach and outdoor coverage'],
+    ARRAY['07:30 AM (Morning Light)', '04:30 PM (Golden Hour)'],
+    ARRAY[
+      'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=700&q=80',
+      'https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=700&q=80',
+      'https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=700&q=80'
+    ], TRUE
+  )
+ON CONFLICT (slug) DO UPDATE SET
+  audience = EXCLUDED.audience,
+  destination_slug = EXCLUDED.destination_slug,
+  title = EXCLUDED.title,
+  summary = EXCLUDED.summary,
+  duration_hours = EXCLUDED.duration_hours,
+  price_kes = EXCLUDED.price_kes,
+  deliverables = EXCLUDED.deliverables,
+  time_slots = EXCLUDED.time_slots,
+  sample_images = EXCLUDED.sample_images,
+  is_active = EXCLUDED.is_active;
+
+---------------------------------------------------------------------------
 -- PROPERTIES — accommodation listings (owned by a vendor)
 ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS properties (
@@ -325,6 +452,7 @@ CREATE TABLE IF NOT EXISTS properties (
   type        TEXT NOT NULL,
   price       INTEGER NOT NULL,
   blurb       TEXT NOT NULL,
+  shot_by_vibrantcalmness BOOLEAN NOT NULL DEFAULT TRUE,
   vendor_id   UUID REFERENCES vendors(id),
   capacity    INTEGER,
   bedrooms    INTEGER,
@@ -339,6 +467,7 @@ CREATE TABLE IF NOT EXISTS properties (
   chef_extra_cost_note TEXT,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE properties ADD COLUMN IF NOT EXISTS shot_by_vibrantcalmness BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE properties ADD COLUMN IF NOT EXISTS latitude NUMERIC(9,6);
 ALTER TABLE properties ADD COLUMN IF NOT EXISTS longitude NUMERIC(9,6);
 ALTER TABLE properties ADD COLUMN IF NOT EXISTS destination_slug VARCHAR(120) REFERENCES destinations(slug);
@@ -447,6 +576,13 @@ CREATE TABLE IF NOT EXISTS bookings (
   id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   item_type    TEXT NOT NULL DEFAULT 'property',
   property_id  TEXT REFERENCES properties(id),
+  photography_package_id INTEGER REFERENCES photography_packages(id) ON DELETE SET NULL,
+  photography_audience VARCHAR(20),
+  photography_location TEXT,
+  photography_unit_size VARCHAR(80),
+  add_photoshoot BOOLEAN NOT NULL DEFAULT FALSE,
+  photoshoot_slot VARCHAR(60),
+  photoshoot_fee_kes NUMERIC(10,2) NOT NULL DEFAULT 0,
   experience_id INTEGER REFERENCES experiences(id) ON DELETE SET NULL,
   scheduled_date DATE,
   time_slot    TEXT,
@@ -490,6 +626,13 @@ CREATE TABLE IF NOT EXISTS bookings (
   CHECK (email IS NOT NULL OR phone IS NOT NULL)
 );
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS total_kes INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS photography_package_id INTEGER REFERENCES photography_packages(id) ON DELETE SET NULL;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS photography_audience VARCHAR(20);
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS photography_location TEXT;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS photography_unit_size VARCHAR(80);
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS add_photoshoot BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS photoshoot_slot VARCHAR(60);
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS photoshoot_fee_kes NUMERIC(10,2) NOT NULL DEFAULT 0;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS amount_paid_kes INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS funds_counted BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS check_in_time TIME;
@@ -558,7 +701,13 @@ ALTER TABLE bookings ADD CONSTRAINT bookings_amount_paid_within_total
   CHECK (amount_paid_kes <= total_kes);
 ALTER TABLE bookings DROP CONSTRAINT IF EXISTS bookings_item_type_check;
 ALTER TABLE bookings ADD CONSTRAINT bookings_item_type_check
-  CHECK (item_type IN ('property', 'tour', 'experience', 'cart'));
+  CHECK (item_type IN ('property', 'tour', 'experience', 'cart', 'photography'));
+ALTER TABLE bookings DROP CONSTRAINT IF EXISTS bookings_photography_audience_check;
+ALTER TABLE bookings ADD CONSTRAINT bookings_photography_audience_check
+  CHECK (photography_audience IS NULL OR photography_audience IN ('tourist', 'host'));
+ALTER TABLE bookings DROP CONSTRAINT IF EXISTS bookings_photoshoot_fee_nonnegative;
+ALTER TABLE bookings ADD CONSTRAINT bookings_photoshoot_fee_nonnegative
+  CHECK (photoshoot_fee_kes >= 0);
 ALTER TABLE bookings DROP CONSTRAINT IF EXISTS bookings_experience_details_check;
 ALTER TABLE bookings ADD CONSTRAINT bookings_experience_details_check
   CHECK (

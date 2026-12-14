@@ -19,6 +19,7 @@ import { paymentsRouter } from "./routes/payments.js";
 import { adminRouter } from "./routes/admin.js";
 import { authRouter } from "./routes/auth.js";
 import { reviewsRouter } from "./routes/reviews.js";
+import { photographyRouter } from "./routes/photography.js";
 import { startLockCleanup } from "./inventory.js";
 
 const app = express();
@@ -85,6 +86,7 @@ app.use("/api/locks", inventoryRouter);
 app.use("/api/cart", cartRouter);
 app.use("/api/vendor", vendorRouter);
 app.use("/api/bookings", bookingsRouter);
+app.use("/api/photography", photographyRouter);
 app.use("/uploads", express.static(path.join(serverDirectory, "../uploads"), {
   fallthrough: true,
   maxAge: "1d",

@@ -36,7 +36,7 @@ const imageUpload = multer({
 });
 
 async function sendBookingApprovalEmail(emailDetails) {
-  const { booking, activities, experience, amountReceivedKes } = emailDetails;
+  const { booking, activities, experience, photography, amountReceivedKes } = emailDetails;
   if (!booking?.email) {
     return { sent: false, message: "Booking approved, but the guest has no email address." };
   }
@@ -84,6 +84,21 @@ async function sendBookingApprovalEmail(emailDetails) {
       `What to bring: ${experience.what_to_bring || "Please contact the guide for preparation advice."}`,
     );
   }
+  if (photography) {
+    detailLines.push(
+      `Photography package: ${photography.package_title || "Personal Coastal Photoshoot"}`,
+      `Photography audience: ${photography.photography_audience || "traveller"}`,
+      `Shoot date: ${photography.scheduled_date || "To be confirmed"}`,
+      `Shoot time: ${photography.time_slot || "To be confirmed"}`,
+      `Shoot meeting point / property location: ${photography.shoot_location || "To be confirmed with the photographer"}`,
+      `Villa / listing details: ${photography.property_name || "Property shoot"}${photography.house_number ? `, ${photography.house_number}` : ""}`,
+      `Unit size: ${photography.photography_unit_size || "Not specified"}`,
+      `Photographer contact: +254748022271`,
+    );
+    if (photography.latitude && photography.longitude) {
+      detailLines.push(`Shared shoot location coordinates: ${photography.latitude}, ${photography.longitude}`);
+    }
+  }
 
   const transporter = nodemailer.createTransport({
     host,
@@ -100,6 +115,7 @@ async function sendBookingApprovalEmail(emailDetails) {
         `Hello ${booking.guest_name},`,
         "",
         "Your booking has been approved.",
+        "Booking success status: approved",
         `Booking reference: ${booking.booking_id}.`,
         `Funds received now: KES ${Number(amountReceivedKes).toLocaleString()}.`,
         `Booking total: KES ${Number(booking.total_kes).toLocaleString()}.`,
@@ -328,6 +344,7 @@ adminRouter.get("/bookings", async (req, res) => {
     const result = await query(
       `SELECT b.*, p.name AS property_name, p.location,
         e.title AS experience_title,
+        pp.title AS photography_package_title,
         ca.name AS confirmation_admin_name,
         COALESCE((
           SELECT json_agg(
@@ -356,6 +373,7 @@ adminRouter.get("/bookings", async (req, res) => {
        FROM bookings b
        LEFT JOIN properties p ON p.id = b.property_id
        LEFT JOIN experiences e ON e.id = b.experience_id
+       LEFT JOIN photography_packages pp ON pp.id = b.photography_package_id
        LEFT JOIN admins ca ON ca.id = b.confirmation_admin_id
        ORDER BY b.created_at DESC LIMIT 200`
     );
@@ -502,10 +520,12 @@ adminRouter.post("/bookings/:id/payments", requireVerifiedAdmin, async (req, res
 
 adminRouter.post("/bookings", requireVerifiedAdmin, async (req, res) => {
   const { propertyId, name, email, phone, checkIn, checkOut, guests = 1, message } = req.body;
+  let normalizedPhone = null;
   if (phone !== undefined && phone !== null &&
       !(typeof phone === "string" && !phone.trim())) {
     const phoneValidation = validatePhoneNumber(phone);
     if (!phoneValidation.isValid) return res.status(400).json({ error: phoneValidation.error });
+    normalizedPhone = phoneValidation.normalizedPhone;
   }
   const hasEmail = typeof email === "string" && Boolean(email.trim());
   const hasPhone = typeof phone === "string" && Boolean(phone.trim());
@@ -527,7 +547,7 @@ adminRouter.post("/bookings", requireVerifiedAdmin, async (req, res) => {
          (property_id, name, email, phone, check_in, check_out, guests, message, total_kes, gross_total)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9) RETURNING *`,
       [
-        propertyId, name.trim(), email?.trim() || null, phone?.trim() || null,
+        propertyId, name.trim(), email?.trim() || null, normalizedPhone,
         checkIn, checkOut, guests, message?.trim() || null, totalKes,
       ]
     );

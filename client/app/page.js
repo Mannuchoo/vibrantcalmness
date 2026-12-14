@@ -1,9 +1,12 @@
 import {
+  ArrowRight,
   BadgeCheck,
+  Camera,
   Headset,
   Route,
   Tag,
 } from "lucide-react";
+import Link from "next/link";
 import HomeExperienceGallery from "../components/HomeExperienceGallery.jsx";
 
 export default function Home() {
@@ -19,6 +22,21 @@ export default function Home() {
               Find a place to stay, local tours and the things you need for a memorable trip — all supported by a team that knows the coast.
             </p>
           </div>
+        </div>
+      </section>
+
+      <section className="photography-spotlight-wrap" aria-label="Photography">
+        <div className="photography-spotlight">
+          <div className="photography-spotlight-copy">
+            <span className="photography-spotlight-icon"><Camera aria-hidden="true" /></span>
+            <div>
+              <h2>Coastal &amp; Villa Photography</h2>
+              <p>Personal &amp; golden-hour shoots for travellers, plus crisp listing &amp; interior photography for hosts.</p>
+            </div>
+          </div>
+          <Link className="photography-spotlight-cta" href="/photography">
+            Explore Photography <ArrowRight aria-hidden="true" />
+          </Link>
         </div>
       </section>
 

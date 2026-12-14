@@ -72,6 +72,10 @@ export const api = {
   getExperiences: (filters = {}) => request(`/experiences${qs(filters)}`, { cache: "no-store" }),
   getExperience: (slug, date) =>
     request(`/experiences/${encodeURIComponent(slug)}${qs({ date })}`, { cache: "no-store" }),
+  getPhotographyPackages: (audience, destination) =>
+    request(`/photography${qs({ audience, destination })}`, { cache: "no-store" }),
+  bookPhotography: (booking) =>
+    request("/photography/book", { method: "POST", body: JSON.stringify(booking) }),
 
   // --- Module 1: dual-search & filtering (availability index) ---
   search: (filters) => request(`/search${qs(filters)}`),

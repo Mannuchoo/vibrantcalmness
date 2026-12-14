@@ -21,6 +21,7 @@ function validInterval(startDate, endDate) {
 function bookingDetailQuery() {
   return `SELECT b.*, p.name AS property_name, p.location,
       e.title AS experience_title, e.destination_slug AS experience_destination_slug,
+      pp.title AS photography_package_title,
       ca.name AS confirmation_admin_name,
       COALESCE((
         SELECT json_agg(
@@ -49,6 +50,7 @@ function bookingDetailQuery() {
     FROM bookings b
     LEFT JOIN properties p ON p.id = b.property_id
     LEFT JOIN experiences e ON e.id = b.experience_id
+    LEFT JOIN photography_packages pp ON pp.id = b.photography_package_id
     LEFT JOIN admins ca ON ca.id = b.confirmation_admin_id
     WHERE b.id = $1`;
 }
@@ -150,9 +152,9 @@ export async function updateBookingWorkflow({
       if (newApproval && approvalPayment.amountKes > remaining) {
         throw workflowError(400, "The amount received cannot exceed the remaining booking balance.");
       }
-      if (newApproval && booking.item_type === "experience" &&
+      if (newApproval && booking.payment_option && booking.amount_due_kes !== null &&
           approvalPayment.amountKes !== Number(booking.amount_due_kes)) {
-        throw workflowError(400, "Confirm receipt of the selected full-payment or deposit amount before approving this experience.");
+        throw workflowError(400, "Confirm receipt of the selected full-payment or deposit amount before approving this booking.");
       }
     }
 
@@ -217,7 +219,19 @@ export async function updateBookingWorkflow({
     }
 
     if (activeStatuses.includes(status)) {
-      if (booking.item_type === "experience") {
+      if (booking.item_type === "photography") {
+        if (!booking.photography_package_id || !booking.scheduled_date || !booking.time_slot) {
+          throw workflowError(400, "The photography booking is missing its date, time slot or package.");
+        }
+        const photographyResult = await client.query(
+          `SELECT time_slots FROM photography_packages
+           WHERE id = $1 AND is_active = TRUE FOR SHARE`,
+          [booking.photography_package_id]
+        );
+        if (!photographyResult.rows[0]?.time_slots.includes(booking.time_slot)) {
+          throw workflowError(409, "The booked photography package or time slot is no longer available.");
+        }
+      } else if (booking.item_type === "experience") {
         if (!booking.experience_id || !booking.scheduled_date || !booking.time_slot ||
             !Number.isInteger(Number(booking.guest_count)) || Number(booking.guest_count) < 1) {
           throw workflowError(400, "The experience booking is missing its date, time slot or guest count.");
@@ -327,10 +341,12 @@ export async function updateBookingWorkflow({
           adminId,
         ]
       );
-      const [propertyResult, activityResult, experienceResult] = await Promise.all([
+      const [propertyResult, activityResult, experienceResult, photographyResult] = await Promise.all([
         client.query(
           `SELECT b.id AS booking_id, b.name AS guest_name, b.email, b.total_kes, b.amount_paid_kes,
                   b.check_in::text, b.check_out::text, b.check_in_time::text, b.check_out_time::text,
+                  b.item_type, b.add_photoshoot, b.photoshoot_fee_kes, b.photoshoot_slot,
+                  b.photography_location, b.photography_unit_size,
                   p.name AS property_name, p.location, p.house_number, p.wifi_password,
                   p.cleaner_contact, p.chef_contact, p.chef_extra_cost_note
            FROM bookings b
@@ -366,11 +382,28 @@ export async function updateBookingWorkflow({
            WHERE b.id = $1 AND b.item_type = 'experience'`,
           [bookingId]
         ),
+        client.query(
+          `SELECT b.item_type, b.photography_audience,
+                  pp.title AS package_title, b.scheduled_date::text,
+                  COALESCE(b.photoshoot_slot, b.time_slot) AS time_slot,
+                  COALESCE(b.photography_location, p.location) AS shoot_location,
+                  COALESCE(p.name, b.photography_location) AS property_name,
+                  p.house_number, b.photography_unit_size,
+                  b.latitude::text, b.longitude::text,
+                  b.add_photoshoot
+           FROM bookings b
+           LEFT JOIN photography_packages pp ON pp.id = b.photography_package_id
+           LEFT JOIN properties p ON p.id = b.property_id
+           WHERE b.id = $1
+             AND (b.item_type = 'photography' OR b.add_photoshoot = TRUE)`,
+          [bookingId]
+        ),
       ]);
       emailDetails = {
         booking: propertyResult.rows[0],
         activities: activityResult.rows,
         experience: experienceResult.rows[0] || null,
+        photography: photographyResult.rows[0] || null,
         amountReceivedKes: approvalPayment.amountKes,
       };
     }

@@ -11,6 +11,7 @@ import {
   CalendarCheck,
   CalendarClock,
   CalendarOff,
+  Camera,
   CircleDollarSign,
   Compass,
   Image as ImageIcon,
@@ -927,6 +928,7 @@ export default function Admin() {
                 {data.bookings.map((booking) => {
                   const schedule = scheduleForBooking(booking);
                   const isExperienceBooking = booking.item_type === "experience";
+                  const isPhotographyBooking = booking.item_type === "photography";
                   const approvalForm = {
                     amountKes: "",
                     method: "M-Pesa",
@@ -950,6 +952,8 @@ export default function Admin() {
                       <div className="record-icon tone-violet">
                         {isExperienceBooking
                           ? <Compass size={18} aria-hidden="true" />
+                          : isPhotographyBooking
+                            ? <Camera size={18} aria-hidden="true" />
                           : <BedDouble size={18} aria-hidden="true" />}
                       </div>
                       <div className="record-main">
@@ -965,13 +969,24 @@ export default function Admin() {
                     </header>
 
                     <div className="booking-summary">
-                      <div><span>{isExperienceBooking ? "Experience" : "Booked stay / activity"}</span>
-                        <strong>{booking.experience_title || bookedListings}</strong></div>
+                      <div><span>{isExperienceBooking ? "Experience" : isPhotographyBooking ? "Photography package" : "Booked stay / activity"}</span>
+                        <strong>{booking.experience_title || booking.photography_package_title || bookedListings}</strong></div>
                       <div><span>Total amount</span><strong>KES {totalKes.toLocaleString()}</strong></div>
-                      <div><span>{isExperienceBooking ? "Date · time slot · guests" : "Guests / people"}</span>
+                      <div><span>{isPhotographyBooking || isExperienceBooking ? "Date · time slot" : "Guests / people"}</span>
                         <strong>{isExperienceBooking
                           ? `${booking.scheduled_date ? new Date(`${booking.scheduled_date.slice(0, 10)}T00:00:00`).toLocaleDateString() : "Date not set"} · ${booking.time_slot || "Time not set"} · ${booking.guest_count || 1} guests`
-                          : peopleSummary}</strong></div>
+                          : isPhotographyBooking
+                            ? `${booking.scheduled_date ? new Date(`${booking.scheduled_date.slice(0, 10)}T00:00:00`).toLocaleDateString() : "Date not set"} · ${booking.time_slot || "Time not set"}`
+                            : peopleSummary}</strong></div>
+                      {isPhotographyBooking && <div>
+                        <span>{booking.photography_audience === "host" ? "Property / unit" : "Shoot location"}</span>
+                        <strong>{[booking.photography_location || booking.location, booking.photography_unit_size]
+                          .filter(Boolean).join(" · ") || "To be confirmed"}</strong>
+                      </div>}
+                      {booking.add_photoshoot && <div>
+                        <span>Stay photoshoot add-on</span>
+                        <strong>{booking.photoshoot_slot || "Time not set"} · KES {Number(booking.photoshoot_fee_kes || 0).toLocaleString()}</strong>
+                      </div>}
                       {isExperienceBooking && <div>
                         <span>Payment prompt · pickup</span>
                         <strong>
@@ -994,7 +1009,7 @@ export default function Admin() {
                             value={approvalForm.amountKes}
                             onChange={(event) => changeBookingApproval(booking.id, "amountKes", event.target.value)} />
                           <span className="form-hint">
-                            {isExperienceBooking
+                            {booking.payment_option && booking.amount_due_kes != null
                               ? `Confirm the actual KES ${Number(booking.amount_due_kes || 0).toLocaleString()} received (${booking.payment_option || "selected"} payment). Approval counts funds and emails the guest.`
                               : "This amount is logged automatically when you approve."}
                           </span>
@@ -1010,12 +1025,20 @@ export default function Admin() {
                             disabled={bookingActionPending !== ""}
                             onClick={() => saveBookingWorkflow(booking, "unavailable")}>
                             <CalendarOff size={17} aria-hidden="true" />
-                            {paymentBusy ? "Saving…" : isExperienceBooking ? "Mark unavailable" : "Reject booking"}
+                            {paymentBusy ? "Saving…" : isExperienceBooking || isPhotographyBooking ? "Mark unavailable" : "Reject booking"}
                           </button>
                         </div>
                       </>}
                       <div className="booking-schedule-list">
-                        {schedule.items.length > 0 ? schedule.items.map((item) => (
+                        {isPhotographyBooking ? (
+                          <fieldset className="booking-schedule">
+                            <legend>Photography schedule</legend>
+                            <p><strong>Date and time:</strong> {booking.scheduled_date ? new Date(`${booking.scheduled_date.slice(0, 10)}T00:00:00`).toLocaleDateString() : "Not set"} · {booking.time_slot || "Not set"}</p>
+                            <p><strong>Meeting point / property:</strong> {booking.photography_location || booking.location || "To be confirmed"}</p>
+                            {booking.photography_unit_size && <p><strong>Unit size:</strong> {booking.photography_unit_size}</p>}
+                            {booking.latitude != null && booking.longitude != null && <p><strong>Shared location:</strong> {Number(booking.latitude).toFixed(5)}, {Number(booking.longitude).toFixed(5)}</p>}
+                          </fieldset>
+                        ) : schedule.items.length > 0 ? schedule.items.map((item) => (
                           <fieldset className="booking-schedule" key={item.id}>
                             <legend>{item.item_type === "property" ? "Stay" : "Activity"} · {item.item_name || item.item_id}</legend>
                             <div className="form-two">

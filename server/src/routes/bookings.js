@@ -64,8 +64,10 @@ async function createExperienceBooking(req, res) {
   try {
     await client.query("BEGIN");
     const duplicate = await client.query(
-      `SELECT b.*, e.title AS experience_title
-       FROM bookings b LEFT JOIN experiences e ON e.id = b.experience_id
+      `SELECT b.*, e.title AS experience_title, pp.title AS photography_package_title
+       FROM bookings b
+       LEFT JOIN experiences e ON e.id = b.experience_id
+       LEFT JOIN photography_packages pp ON pp.id = b.photography_package_id
        WHERE b.idempotency_token = $1`,
       [token]
     );
@@ -147,7 +149,7 @@ async function createExperienceBooking(req, res) {
       [
          experience.id, scheduledDate, timeSlot.trim(), guestCount, pickupRequested,
          guestLocationShared, latitude, longitude, token, paymentOption, amountDueKes,
-         name.trim(), email.trim(), phone.trim(), totalKes,
+         name.trim(), email.trim(), phoneValidation.normalizedPhone, totalKes,
       ]
     );
     booking = { ...result.rows[0], experience_title: experience.title };
@@ -156,8 +158,10 @@ async function createExperienceBooking(req, res) {
     await client.query("ROLLBACK");
     if (error.code === "23505") {
       const duplicate = await query(
-        `SELECT b.*, e.title AS experience_title
-         FROM bookings b LEFT JOIN experiences e ON e.id = b.experience_id
+        `SELECT b.*, e.title AS experience_title, pp.title AS photography_package_title
+         FROM bookings b
+         LEFT JOIN experiences e ON e.id = b.experience_id
+         LEFT JOIN photography_packages pp ON pp.id = b.photography_package_id
          WHERE b.idempotency_token = $1`,
         [token]
       );
@@ -189,7 +193,7 @@ async function createExperienceBooking(req, res) {
         body: JSON.stringify({
           bookingId: booking.id,
           itemType: "experience",
-          phone: phone.trim(),
+          phone: phoneValidation.normalizedPhone,
           amountKes: amountDueKes,
           paymentOption,
         }),
@@ -222,23 +226,29 @@ async function createExperienceBooking(req, res) {
 
 function validateBooking(body) {
   const errors = {};
-  if (!body.propertyId) errors.propertyId = "Choose a property";
-  if (!body.name || !body.name.trim()) errors.name = "Required";
+  if (typeof body.propertyId !== "string" || !body.propertyId.trim()) errors.propertyId = "Choose a property";
+  if (typeof body.name !== "string" || !body.name.trim()) errors.name = "Required";
   const hasEmail = typeof body.email === "string" && Boolean(body.email.trim());
   const hasPhone = typeof body.phone === "string" && Boolean(body.phone.trim());
   if (!hasEmail && !hasPhone) errors.contact = "Add an email or phone number";
-  if (body.phone !== undefined && body.phone !== null &&
-      !(typeof body.phone === "string" && !body.phone.trim())) {
+  if (hasPhone) {
     const phoneValidation = validatePhoneNumber(body.phone);
     if (!phoneValidation.isValid) errors.phone = phoneValidation.error;
   }
-  if (!body.checkIn) errors.checkIn = "Required";
-  if (!body.checkOut) errors.checkOut = "Required";
-  if (body.checkIn && body.checkOut && body.checkOut <= body.checkIn) {
+  if (!validDate(body.checkIn)) errors.checkIn = "Choose a valid check-in date";
+  if (!validDate(body.checkOut)) errors.checkOut = "Choose a valid check-out date";
+  if (validDate(body.checkIn) && validDate(body.checkOut) && body.checkOut <= body.checkIn) {
     errors.checkOut = "Must be after check-in";
   }
-  if (body.guests && (!Number.isInteger(body.guests) || body.guests < 1)) {
+  if (body.guests !== undefined && body.guests !== null &&
+      (!Number.isInteger(body.guests) || body.guests < 1 || body.guests > 30)) {
     errors.guests = "Must be a positive number";
+  }
+  if (body.addPhotoshoot !== undefined && typeof body.addPhotoshoot !== "boolean") {
+    errors.addPhotoshoot = "Choose whether to add a photoshoot";
+  }
+  if (body.add_photoshoot !== undefined && typeof body.add_photoshoot !== "boolean") {
+    errors.addPhotoshoot = "Choose whether to add a photoshoot";
   }
   return errors;
 }
@@ -253,28 +263,109 @@ bookingsRouter.post("/", async (req, res) => {
       return res.status(500).json({ error: "Could not place experience booking." });
     }
   }
-  const errors = validateBooking(req.body);
+  const body = req.body || {};
+  const errors = validateBooking(body);
   if (Object.keys(errors).length > 0) {
     return res.status(400).json({ errors });
   }
-  const { propertyId, name, email, phone, checkIn, checkOut, guests, message } = req.body;
+  const { propertyId, name, email, phone, checkIn, checkOut, guests, message } = body;
+  const addPhotoshoot = body.addPhotoshoot === true || body.add_photoshoot === true;
+  const photoshootDate = body.photoshootDate || body.scheduledDate;
+  const photoshootSlot = body.photoshootSlot || body.photoshoot_slot;
+  const paymentOption = body.paymentOption || "full";
+  const shareShootLocation = body.shareShootLocation === true;
+  const hasLatitude = body.latitude !== undefined && body.latitude !== null;
+  const hasLongitude = body.longitude !== undefined && body.longitude !== null;
+
+  if (!["full", "deposit"].includes(paymentOption)) {
+    return res.status(400).json({ error: "Choose full payment or a 50% deposit." });
+  }
+  if (shareShootLocation &&
+      (!addPhotoshoot || !hasLatitude || !hasLongitude ||
+        typeof body.latitude !== "number" || !Number.isFinite(body.latitude) ||
+        body.latitude < -90 || body.latitude > 90 ||
+        typeof body.longitude !== "number" || !Number.isFinite(body.longitude) ||
+        body.longitude < -180 || body.longitude > 180)) {
+    return res.status(400).json({
+      error: "Valid browser location coordinates are required when sharing a photoshoot location.",
+    });
+  }
+  if (!shareShootLocation && (hasLatitude || hasLongitude)) {
+    return res.status(400).json({ error: "Location coordinates require explicit location sharing." });
+  }
   try {
     const property = await query("SELECT id, price FROM properties WHERE id = $1", [propertyId]);
     if (property.rows.length === 0) {
       return res.status(400).json({ errors: { propertyId: "Unknown property" } });
     }
     const nights = (Date.parse(`${checkOut}T00:00:00Z`) - Date.parse(`${checkIn}T00:00:00Z`)) / 86400000;
-    const totalKes = Number(property.rows[0].price) * nights;
-    if (!Number.isSafeInteger(totalKes) || totalKes < 0 || totalKes > 2147483647) {
+    let photoshootPackage = null;
+    if (addPhotoshoot) {
+      if (!validDate(photoshootDate) || photoshootDate < checkIn || photoshootDate >= checkOut ||
+          typeof photoshootSlot !== "string" || !photoshootSlot.trim() || photoshootSlot.length > 60) {
+        return res.status(400).json({
+          error: "Choose a photoshoot date during your stay and a preferred time slot.",
+        });
+      }
+      const packageResult = await query(
+        `SELECT id, price_kes, time_slots FROM photography_packages
+         WHERE slug = 'personal-coastal-photoshoot'
+           AND audience = 'tourist' AND is_active = TRUE`
+      );
+      photoshootPackage = packageResult.rows[0];
+      if (!photoshootPackage) {
+        return res.status(503).json({ error: "The stay photoshoot add-on is temporarily unavailable." });
+      }
+      if (!photoshootPackage.time_slots.includes(photoshootSlot.trim())) {
+        return res.status(400).json({ error: "Choose an available photoshoot time slot." });
+      }
+    }
+
+    const photoshootFeeKes = photoshootPackage ? Math.round(Number(photoshootPackage.price_kes)) : 0;
+    const totalKes = Number(property.rows[0].price) * nights + photoshootFeeKes;
+    if (!Number.isSafeInteger(totalKes) || totalKes < 1 || totalKes > 2147483647) {
       return res.status(400).json({ error: "Could not calculate a valid booking total." });
+    }
+    if (totalKes <= 500 && paymentOption !== "full") {
+      return res.status(400).json({ error: "Bookings of 500 KES or less require full payment." });
+    }
+    const amountDueKes = paymentOption === "deposit" ? Math.ceil(totalKes / 2) : totalKes;
+    const phoneValidation = typeof phone === "string" && phone.trim()
+      ? validatePhoneNumber(phone)
+      : { isValid: true, normalizedPhone: null };
+    if (!phoneValidation.isValid) {
+      return res.status(400).json({ errors: { phone: phoneValidation.error } });
     }
     const result = await query(
       `INSERT INTO bookings
-         (property_id, name, email, phone, check_in, check_out, guests, message, total_kes, gross_total)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
+         (property_id, name, email, phone, check_in, check_out, guests, message,
+          add_photoshoot, photography_package_id, photoshoot_slot, photoshoot_fee_kes,
+          scheduled_date, guest_location_shared, latitude, longitude,
+          payment_option, amount_due_kes, total_kes, gross_total)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
+               $13, $14, $15, $16, $17, $18, $19, $19)
        RETURNING *`,
-      [propertyId, name.trim(), email?.trim() || null, phone?.trim() || null, checkIn, checkOut,
-        guests || 1, message?.trim() || null, totalKes]
+      [
+        propertyId,
+        name.trim(),
+        email?.trim() || null,
+        phoneValidation.normalizedPhone,
+        checkIn,
+        checkOut,
+        guests || 1,
+        typeof message === "string" ? message.trim() || null : null,
+        addPhotoshoot,
+        photoshootPackage?.id || null,
+        addPhotoshoot ? photoshootSlot.trim() : null,
+        photoshootFeeKes,
+        addPhotoshoot ? photoshootDate : null,
+        shareShootLocation,
+        shareShootLocation ? body.latitude : null,
+        shareShootLocation ? body.longitude : null,
+        paymentOption,
+        amountDueKes,
+        totalKes,
+      ]
     );
     res.status(201).json(result.rows[0]);
   } catch (err) {
@@ -289,6 +380,7 @@ bookingsRouter.get("/", requireAdmin, async (req, res) => {
     const result = await query(
       `SELECT b.*, p.name AS property_name, p.location,
         e.title AS experience_title, d.name AS experience_destination_name,
+        pp.title AS photography_package_title,
         COALESCE((
           SELECT json_agg(row_to_json(bi)) FROM booking_items bi WHERE bi.booking_id = b.id
         ), '[]'::json) AS items
@@ -296,6 +388,7 @@ bookingsRouter.get("/", requireAdmin, async (req, res) => {
        LEFT JOIN properties p ON p.id = b.property_id
        LEFT JOIN experiences e ON e.id = b.experience_id
        LEFT JOIN destinations d ON d.slug = e.destination_slug
+       LEFT JOIN photography_packages pp ON pp.id = b.photography_package_id
        ORDER BY b.created_at DESC`
     );
     res.json(result.rows);

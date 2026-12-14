@@ -27,10 +27,12 @@ function daysBetween(a, b) {
 cartRouter.post("/checkout", async (req, res) => {
   const { sessionId, buyer, items } = req.body;
   if (!sessionId) return res.status(400).json({ error: "sessionId required" });
+  let buyerPhone = null;
   if (buyer?.phone !== undefined && buyer.phone !== null &&
       !(typeof buyer.phone === "string" && !buyer.phone.trim())) {
     const phoneValidation = validatePhoneNumber(buyer.phone);
     if (!phoneValidation.isValid) return res.status(400).json({ error: phoneValidation.error });
+    buyerPhone = phoneValidation.normalizedPhone;
   }
   if (!buyer || !buyer.name || (!buyer.email?.trim() && !buyer.phone?.trim())) {
     return res.status(400).json({ error: "Buyer name and contact required" });
@@ -145,7 +147,7 @@ cartRouter.post("/checkout", async (req, res) => {
           primary?.itemId ?? null,
           buyer.name.trim(),
           buyer.email?.trim() || null,
-          buyer.phone?.trim() || null,
+          buyerPhone,
           primary?.dateFrom || null,
           primary?.dateTo || null,
           primary?.guests || 1,
