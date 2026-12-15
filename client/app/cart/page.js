@@ -62,8 +62,7 @@ export default function Cart() {
         <CheckCircle2 className="text-ocean" size={44} style={{ margin: "0 auto" }} />
         <h1 className="f-display text-ink" style={{ fontSize: 24, marginTop: 16 }}>Booking confirmed</h1>
         <p className="text-ink-70" style={{ fontSize: 14, marginTop: 8 }}>
-          Ref <b className="f-mono">{result.booking?.id?.slice(0, 8)}</b> · {currency(result.grossTotal)} total.
-          Your items are held and the host/guide has been notified.
+          Ref <b className="f-mono">{result.booking?.id?.slice(0, 8)}</b> · {currency(result.grossTotal)}.
         </p>
         <div style={{ marginTop: 24 }}>
           <Link href="/search" className="btn-ocean f-mono" style={{ fontSize: 11, textTransform: "uppercase", padding: "12px 20px", borderRadius: 999, textDecoration: "none" }}>
@@ -80,9 +79,6 @@ export default function Cart() {
       <div className="max-w-md" style={{ paddingTop: 96, paddingBottom: 96, textAlign: "center" }}>
         <ShoppingCart className="text-ocean" size={40} style={{ margin: "0 auto" }} />
         <h1 className="f-display text-ink" style={{ fontSize: 24, marginTop: 12 }}>Your cart is empty</h1>
-        <p className="text-ink-70" style={{ fontSize: 14, marginTop: 8 }}>
-          Find a stay and add a Naivasha Crescent Island tour to bundle an itinerary.
-        </p>
         <Link href="/search" className="btn-ocean f-mono" style={{ display: "inline-block", marginTop: 20, fontSize: 11, textTransform: "uppercase", padding: "12px 20px", borderRadius: 999, textDecoration: "none" }}>
           Browse stays &amp; tours
         </Link>
@@ -91,7 +87,6 @@ export default function Cart() {
   }
 return (
     <div className="max-w-5" style={{ paddingTop: 56, paddingBottom: 56 }}>
-      <p className="f-mono text-ocean" style={{ fontSize: 11, textTransform: "uppercase" }}>Your itinerary</p>
       <h1 className="f-display text-ink" style={{ fontSize: 30, marginTop: 8 }}>Cart ({items.length})</h1>
 
       <LockTimer

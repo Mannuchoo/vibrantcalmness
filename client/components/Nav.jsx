@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import HomeIconFolder from "./HomeIconFolder.jsx";
+import ThemeToggle from "./ThemeToggle.jsx";
 
 const exploreLinks = [
   { href: "/destinations", label: "Destinations", Icon: MapPin },
@@ -96,6 +97,7 @@ export default function Nav() {
             <Search size={18} aria-hidden="true" />
             <span>Search</span>
           </button>
+          <ThemeToggle className="header-action theme-toggle" />
           <HomeIconFolder />
           <button
             type="button"

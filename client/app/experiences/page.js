@@ -57,11 +57,7 @@ function ExperiencesContent() {
 
   return (
     <main className="max-w-5" style={{ paddingTop: 52, paddingBottom: 60 }}>
-      <p className="f-mono text-ocean" style={{ fontSize: 11, textTransform: "uppercase" }}>Local experiences</p>
-      <h1 className="f-display text-ink" style={{ fontSize: 34, margin: "8px 0" }}>Curated ways to explore</h1>
-      <p className="text-ink-60" style={{ maxWidth: 720, fontSize: 15, lineHeight: 1.6, marginBottom: 24 }}>
-        Small-group trips led by local guides, with clear meeting details, inclusions and time slots.
-      </p>
+      <h1 className="f-display text-ink" style={{ fontSize: 34, margin: "8px 0 24px" }}>Experiences</h1>
 
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginBottom: 24 }}>
         <label className="f-mono text-ink-60" htmlFor="experience-destination" style={{ fontSize: 10, textTransform: "uppercase" }}>Destination</label>
@@ -136,7 +132,7 @@ function ExperiencesContent() {
             <Link href={`/experience?slug=${encodeURIComponent(experience.slug)}`}
               className="btn-ocean f-mono"
               style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 48, padding: 12, textDecoration: "none", fontSize: 11, textTransform: "uppercase" }}>
-              View details &amp; book <Compass size={15} aria-hidden="true" /><ArrowRight size={15} aria-hidden="true" />
+              Details &amp; book <Compass size={15} aria-hidden="true" /><ArrowRight size={15} aria-hidden="true" />
             </Link>
           </article>
         ))}

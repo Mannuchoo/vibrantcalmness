@@ -23,7 +23,7 @@ export default function Footer() {
         </div>
         <div className="f-mono" style={{ fontSize: 12, textTransform: "uppercase" }}>
           <Link href="/marketplace" className="text-white" style={{ textDecoration: "underline", display: "flex", alignItems: "center", gap: 7 }}>
-            <ShoppingBag size={14} aria-hidden="true" /> Explore the marketplace
+            <ShoppingBag size={14} aria-hidden="true" /> Marketplace
           </Link>
         </div>
       </div>

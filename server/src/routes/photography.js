@@ -4,6 +4,11 @@ import { validatePhoneNumber } from "../../utils/phoneValidator.js";
 
 export const photographyRouter = Router();
 
+function validUuid(value) {
+  return typeof value === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
 function validDate(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const parsed = new Date(`${value}T00:00:00.000Z`);
@@ -41,6 +46,107 @@ photographyRouter.get("/", async (req, res) => {
   } catch (error) {
     console.error("[photography packages]", error);
     return res.status(500).json({ error: "Could not load photography packages." });
+  }
+});
+
+photographyRouter.get("/portfolio", async (req, res) => {
+  const visitorId = typeof req.query.visitorId === "string" ? req.query.visitorId : "";
+  if (!validUuid(visitorId)) {
+    return res.status(400).json({ error: "A valid visitor ID is required." });
+  }
+
+  try {
+    const result = await query(
+      `SELECT m.id, m.url, m.alt, m.sort_order,
+              (SELECT COUNT(*)::integer FROM photography_likes l WHERE l.media_id = m.id) AS likes,
+              (SELECT COUNT(*)::integer FROM photography_views v WHERE v.media_id = m.id) AS views,
+              EXISTS (
+                SELECT 1 FROM photography_likes l
+                WHERE l.media_id = m.id AND l.visitor_id = $1::uuid
+              ) AS liked
+       FROM media m
+       WHERE m.item_type = 'photography' AND m.item_id = 'airbnb-portfolio'
+       ORDER BY m.sort_order, m.created_at DESC`,
+      [visitorId]
+    );
+    return res.json(result.rows);
+  } catch (error) {
+    console.error("[photography portfolio]", error);
+    return res.status(500).json({ error: "Could not load Airbnb photography samples." });
+  }
+});
+
+photographyRouter.post("/portfolio/:photoId/view", async (req, res) => {
+  const { photoId } = req.params;
+  const visitorId = typeof req.body?.visitorId === "string" ? req.body.visitorId : "";
+  if (!validUuid(photoId) || !validUuid(visitorId)) {
+    return res.status(400).json({ error: "A valid photo and visitor ID are required." });
+  }
+
+  try {
+    await query(
+      `INSERT INTO photography_views (media_id, visitor_id)
+       SELECT id, $2::uuid
+       FROM media
+       WHERE id = $1::uuid
+         AND item_type = 'photography' AND item_id = 'airbnb-portfolio'
+       ON CONFLICT (media_id, visitor_id) DO NOTHING`,
+      [photoId, visitorId]
+    );
+    const result = await query(
+      `SELECT COUNT(v.media_id)::integer AS views
+       FROM media m
+       LEFT JOIN photography_views v ON v.media_id = m.id
+       WHERE m.id = $1::uuid
+         AND m.item_type = 'photography' AND m.item_id = 'airbnb-portfolio'
+       GROUP BY m.id`,
+      [photoId]
+    );
+    if (result.rows.length === 0) return res.status(404).json({ error: "Photo not found." });
+    return res.json({ photoId, views: result.rows[0].views });
+  } catch (error) {
+    console.error("[photography view]", error);
+    return res.status(500).json({ error: "Could not record this photo view." });
+  }
+});
+
+photographyRouter.post("/portfolio/:photoId/like", async (req, res) => {
+  const { photoId } = req.params;
+  const visitorId = typeof req.body?.visitorId === "string" ? req.body.visitorId : "";
+  if (!validUuid(photoId) || !validUuid(visitorId)) {
+    return res.status(400).json({ error: "A valid photo and visitor ID are required." });
+  }
+
+  try {
+    await query(
+      `INSERT INTO photography_likes (media_id, visitor_id)
+       SELECT id, $2::uuid
+       FROM media
+       WHERE id = $1::uuid
+         AND item_type = 'photography' AND item_id = 'airbnb-portfolio'
+       ON CONFLICT (media_id, visitor_id) DO NOTHING
+       RETURNING media_id`,
+      [photoId, visitorId]
+    );
+    const result = await query(
+      `SELECT m.id,
+              (SELECT COUNT(*)::integer FROM photography_likes l WHERE l.media_id = m.id) AS likes,
+              (SELECT COUNT(*)::integer FROM photography_views v WHERE v.media_id = m.id) AS views,
+              EXISTS (
+                SELECT 1 FROM photography_likes l
+                WHERE l.media_id = m.id AND l.visitor_id = $2::uuid
+              ) AS liked
+       FROM media m
+       WHERE m.id = $1::uuid
+         AND m.item_type = 'photography' AND m.item_id = 'airbnb-portfolio'
+       `,
+      [photoId, visitorId]
+    );
+    if (result.rows.length === 0) return res.status(404).json({ error: "Photo not found." });
+    return res.json(result.rows[0]);
+  } catch (error) {
+    console.error("[photography like]", error);
+    return res.status(500).json({ error: "Could not like this photo." });
   }
 });
 

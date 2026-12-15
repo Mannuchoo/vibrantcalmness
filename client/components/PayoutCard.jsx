@@ -65,7 +65,7 @@ export default function PayoutCard({ summary, earnings = [], title = "Payouts" }
         </div>
       )}
       {earnings.length === 0 && (
-        <p className="text-ink-60" style={{ fontSize: 13, marginTop: 8 }}>No payouts yet — they appear once bookings are confirmed.</p>
+        <p className="text-ink-60" style={{ fontSize: 13, marginTop: 8 }}>No payouts yet.</p>
       )}
     </div>
   );

@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import { api, apiBaseUrl, mediaUrl } from "../../lib/api.js";
 import PhoneField from "../../components/PhoneField.jsx";
+import ThemeToggle from "../../components/ThemeToggle.jsx";
 import { validatePhoneNumber } from "../../src/utils/phoneValidator.js";
 
 const ADMIN_TOKEN_KEY = "vibrantcalmness_admin_token";
@@ -259,6 +260,7 @@ export default function Admin() {
   const [photoForm, setPhotoForm] = useState({ itemType: "property", itemId: "", alt: "", files: [] });
   const [photoBusy, setPhotoBusy] = useState(false);
   const [deletingPhotoId, setDeletingPhotoId] = useState("");
+  const [deletingItemId, setDeletingItemId] = useState("");
   const [geoPending, setGeoPending] = useState(false);
   const [activityLog, setActivityLog] = useState([]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -321,6 +323,24 @@ export default function Admin() {
     } catch (requestError) {
       setError(requestError.message);
       if (requestError.status === 401) logout();
+    }
+  };
+
+  const deleteMarketplaceItem = async (item) => {
+    if (!window.confirm(`Delete "${item.name}" from the marketplace?`)) return;
+    setError("");
+    setNotice("");
+    setDeletingItemId(item.id);
+    try {
+      await adminRequest(`/admin/commodities/${encodeURIComponent(item.id)}`, token, { method: "DELETE" });
+      setNotice("Marketplace item deleted.");
+      logActivity(`Deleted marketplace item: ${item.name}`);
+      if (itemForm.id === item.id) setItemForm(EMPTY_ITEM);
+      setData(await fetchAdminView("items", token));
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setDeletingItemId("");
     }
   };
 
@@ -712,7 +732,7 @@ export default function Admin() {
   const uploadPhoto = async (event) => {
     event.preventDefault();
     if (photoForm.files.length === 0 || !photoForm.itemId) {
-      setError("Choose a listing and at least one image first.");
+      setError("Choose a photo destination and at least one image first.");
       return;
     }
     setError("");
@@ -730,7 +750,7 @@ export default function Admin() {
       const fileInput = formElement.elements.namedItem("photo-file");
       if (fileInput) fileInput.value = "";
       setPhotoForm((current) => ({ ...current, alt: "", files: [] }));
-      setNotice(`${uploadedCount} ${uploadedCount === 1 ? "photo" : "photos"} uploaded and attached to the listing.`);
+      setNotice(`${uploadedCount} ${uploadedCount === 1 ? "photo" : "photos"} uploaded to the selected destination.`);
       logActivity(`Uploaded ${uploadedCount} photos for ${photoForm.itemType} ${photoForm.itemId}`);
       setData(await fetchAdminView(tab, token));
     } catch (requestError) {
@@ -759,12 +779,11 @@ export default function Admin() {
   if (authStatus !== "authenticated") {
     return (
       <main className="admin-login-page">
+        <ThemeToggle className="admin-theme-toggle" />
         <section className="admin-auth-screen">
           <div className="auth-copy">
             <BrandMark />
-            <p className="f-mono text-ocean admin-eyebrow">Operations · Secure access</p>
-            <h1 className="f-display text-ink">Admin workspace</h1>
-            <p className="text-ink-70">Sign in to manage stays, tours, activities, marketplace items and bookings.</p>
+            <h1 className="f-display text-ink">Admin</h1>
           </div>
           <div className="login-panel">
             {authStatus === "checking" ? (
@@ -775,7 +794,6 @@ export default function Admin() {
                   <span className="icon-tile tone-violet"><LockKeyhole size={19} aria-hidden="true" /></span>
                   <div>
                     <h2 className="f-display">Admin sign in</h2>
-                    <p>Use your verified admin account.</p>
                   </div>
                 </div>
                 <label htmlFor="admin-email">Email</label>
@@ -799,6 +817,7 @@ export default function Admin() {
   const currentTab = tabs.find((item) => item.id === tab);
   const houses = data?.properties || [];
   const photoListings = [
+    { id: "airbnb-portfolio", itemType: "photography", name: "Airbnb photography gallery" },
     ...(data?.properties || []).map((item) => ({ ...item, itemType: "property" })),
     ...(data?.tours || []).map((item) => ({ ...item, itemType: "tour" })),
   ];
@@ -841,11 +860,13 @@ export default function Admin() {
                 </div>
               </div>
             ) : <div className="admin-home-title">
-              <p className="f-mono text-ocean admin-eyebrow">Administration</p>
-              <h1 id="admin-workspace-title" className="f-display">Your operations</h1>
+              <h1 id="admin-workspace-title" className="f-display">Dashboard</h1>
             </div>}
           </div>
-          {admin?.name && <span className="admin-user"><BadgeCheck size={16} aria-hidden="true" />{admin.name}</span>}
+          <div className="admin-heading-actions">
+            <ThemeToggle className="admin-theme-toggle" />
+            {admin?.name && <span className="admin-user"><BadgeCheck size={16} aria-hidden="true" />{admin.name}</span>}
+          </div>
         </div>
         {error && <p role="alert" className="admin-error">{error}</p>}
         {notice && <p role="status" className="admin-notice">{notice}</p>}
@@ -1185,7 +1206,7 @@ export default function Admin() {
                     <LocateFixed size={17} />{geoPending ? "Getting location…" : "Use current location"}
                   </button>
                 </div>
-                <p className="form-hint">Allow browser location access to fill coordinates. Enter the town or area above.</p>
+                <p className="form-hint">Allow browser location to fill coordinates.</p>
                 <div className="form-two">
                   <div><label htmlFor="house-latitude">Latitude</label><input id="house-latitude" type="number" step="any" min="-90" max="90" className="field" value={houseForm.latitude}
                     onChange={(event) => updateHouseField("latitude", event.target.value)} /></div>
@@ -1283,7 +1304,7 @@ export default function Admin() {
                   <div><label htmlFor="tour-longitude">Longitude (optional)</label><input id="tour-longitude" type="number" step="any" min="-180" max="180" className="field" value={tourForm.longitude}
                     onChange={(event) => setTourForm({ ...tourForm, longitude: event.target.value })} /></div>
                 </div>
-                <p className="form-hint">Add or edit activity categories in the Activities section. Optional coordinates must be entered as a pair.</p>
+                <p className="form-hint">Enter both coordinates, or leave both blank.</p>
                 <div className="form-actions">
                   <button className="btn-ocean f-mono form-submit"><Save size={17} />{tourForm.id ? "Save tour" : "Add tour"}</button>
                   {tourForm.id && <button type="button" className="secondary-action" onClick={() => setTourForm(EMPTY_TOUR)}>Cancel edit</button>}
@@ -1343,8 +1364,8 @@ export default function Admin() {
                     onChange={(event) => setActivityForm({ ...activityForm, isActive: event.target.checked })} />
                   Available as a public tour filter
                 </label>}
-                <p className="form-hint">Renaming a category also updates existing tours. Deactivated categories are hidden from public filters.</p>
-                {activityForm.id && <p className="form-hint">Photos belong to individual tours. Edit a tour in the Tours section to add or remove its images.</p>}
+                <p className="form-hint">Renaming updates existing tours. Inactive categories are hidden from filters.</p>
+                {activityForm.id && <p className="form-hint">Manage tour photos in Tours.</p>}
                 <div className="form-actions">
                   <button className="btn-ocean f-mono form-submit"><Save size={17} />{activityForm.id ? "Save category" : "Add category"}</button>
                   {activityForm.id && <button type="button" className="secondary-action" onClick={() => setActivityForm(EMPTY_ACTIVITY)}>Cancel edit</button>}
@@ -1420,23 +1441,28 @@ export default function Admin() {
                     id: item.id, name: item.name, category: item.category, description: item.description || "",
                     priceKes: String(item.price_kes), imageUrl: item.image_url || "", isActive: item.is_active,
                   })}><Pencil size={17} /></button>
+                <button type="button" className="icon-action danger-action" aria-label={`Delete ${item.name}`}
+                  title="Delete marketplace item" disabled={deletingItemId === item.id}
+                  onClick={() => deleteMarketplaceItem(item)}><Trash2 size={17} /></button>
               </article>)}</div>
             </section>
           </div>}
 
           {data && tab === "photos" && <div className="feature-grid">
             <section className="admin-panel">
-              <SectionHeading Icon={Upload}>Upload listing photo</SectionHeading>
+              <SectionHeading Icon={Upload}>Upload photos</SectionHeading>
               <form className="admin-form" onSubmit={uploadPhoto}>
-                <label htmlFor="photo-listing">Listing</label>
+                <label htmlFor="photo-listing">Where should these photos appear?</label>
                 <select id="photo-listing" className="field" value={`${photoForm.itemType}:${photoForm.itemId}`}
                   onChange={(event) => {
                     const [itemType, itemId] = event.target.value.split(":");
-                    setPhotoForm({ ...photoForm, itemType: itemType || "property", itemId: itemId || "" });
+                    setPhotoForm({ ...photoForm, itemType: itemType || "property", itemId: itemId || "", files: [] });
                   }} required>
-                  <option value="property:">Select a house or tour</option>
+                  <option value="property:">Select a destination</option>
                   {photoListings.map((item) => <option key={`${item.itemType}:${item.id}`} value={`${item.itemType}:${item.id}`}>
-                    {item.itemType === "property" ? "House" : "Tour"} · {item.name}
+                    {item.itemType === "photography"
+                      ? "Airbnb photography gallery"
+                      : `${item.itemType === "property" ? "House" : "Tour"} · ${item.name}`}
                   </option>)}
                 </select>
                 <label htmlFor="photo-file">Image</label>
@@ -1447,7 +1473,7 @@ export default function Admin() {
                 <label htmlFor="photo-caption">Caption (optional)</label>
                 <input id="photo-caption" className="field" value={photoForm.alt}
                   onChange={(event) => setPhotoForm((current) => ({ ...current, alt: event.target.value }))} />
-                <p className="form-hint">Up to 30 images per upload · JPEG, PNG, WebP or AVIF · 20 MB each. Original HD resolution is retained.</p>
+                <p className="form-hint">Choose the public gallery or a house/tour listing. Up to 30 images per upload · JPEG, PNG, WebP or AVIF · 20 MB each.</p>
                 {photoForm.files.length > 0 && <p className="form-hint" role="status">{photoForm.files.length} images selected.</p>}
                 <button className="btn-ocean f-mono form-submit"><Upload size={17} />
                   {photoForm.files.length
@@ -1457,12 +1483,13 @@ export default function Admin() {
               </form>
             </section>
             <section className="admin-panel">
-              <SectionHeading Icon={ImageIcon}>Listing photos</SectionHeading>
+              <SectionHeading Icon={ImageIcon}>Uploaded photos</SectionHeading>
               {data.media.length === 0 && <EmptyState>No photos uploaded yet.</EmptyState>}
               <div className="photo-grid">{data.media.map((photo) => <article className="photo-card" key={photo.id}>
                 <img src={mediaUrl(photo.url)} alt={photo.alt || "Listing photo"} />
-                <div className="photo-card-info"><strong>{photo.item_type} · {photo.item_id}</strong><span>{photo.alt || "No caption"}</span></div>
+                <div className="photo-card-info"><strong>{photo.item_type === "photography" ? "Airbnb photography gallery" : `${photo.item_type} · ${photo.item_id}`}</strong><span>{photo.alt || "No caption"}</span></div>
                 <button type="button" className="icon-action danger-action" aria-label="Delete photo" title="Delete photo"
+                  disabled={deletingPhotoId === photo.id}
                   onClick={() => deletePhoto(photo.id)}><Trash2 size={17} /></button>
               </article>)}</div>
             </section>

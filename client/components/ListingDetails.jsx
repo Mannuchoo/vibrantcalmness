@@ -244,7 +244,7 @@ export default function ListingDetails({ itemType, itemId }) {
                     </button>
                   ))}
                 </div>
-                <p className="listing-detail-photo-hint">Swipe to browse photos · select an image to open the gallery</p>
+                <p className="listing-detail-photo-hint">Swipe or select a photo to view.</p>
               </section>
             ) : (
               <div className="listing-detail-placeholder" aria-label={`Photos for ${item.name} coming soon`}>
@@ -255,14 +255,12 @@ export default function ListingDetails({ itemType, itemId }) {
 
             <div className="listing-detail-content">
               <section className="listing-detail-description">
-                <p className="f-mono listing-detail-eyebrow">About this {isProperty ? "stay" : "activity"}</p>
-                <h2 className="f-display">{isProperty ? "A place to feel at home" : "A local experience to remember"}</h2>
+                <h2 className="f-display">Details</h2>
                 <p>{item.blurb}</p>
                 {item.type && <span className="listing-detail-type">{item.type}</span>}
               </section>
 
               <aside className="listing-detail-booking">
-                <p className="f-mono listing-detail-eyebrow">{isProperty ? "Stay details" : "Activity details"}</p>
                 <strong className="listing-detail-price">{currency(item.price)}{isProperty ? " / night" : " / person"}</strong>
                 {item.duration && <p className="listing-detail-fact"><Clock3 size={16} aria-hidden="true" />{item.duration}</p>}
                 {item.bedrooms != null && <p className="listing-detail-fact"><BedDouble size={16} aria-hidden="true" />{item.bedrooms} bedrooms</p>}
@@ -277,8 +275,7 @@ export default function ListingDetails({ itemType, itemId }) {
               <section className="listing-reviews" aria-labelledby="paired-experiences-title">
                 <div className="listing-reviews-heading">
                   <div>
-                    <p className="f-mono listing-detail-eyebrow">Explore nearby</p>
-                    <h2 id="paired-experiences-title" className="f-display">Pairs Well With This Area</h2>
+                    <h2 id="paired-experiences-title" className="f-display">Nearby activities</h2>
                   </div>
                 </div>
                 {pairedExperiencesError && <p className="listing-review-error" role="status">{pairedExperiencesError}</p>}
@@ -300,8 +297,7 @@ export default function ListingDetails({ itemType, itemId }) {
             <section className="listing-reviews" aria-labelledby="listing-reviews-title">
               <div className="listing-reviews-heading">
                 <div>
-                  <p className="f-mono listing-detail-eyebrow">Community feedback</p>
-                  <h2 id="listing-reviews-title" className="f-display">Ratings &amp; comments</h2>
+                  <h2 id="listing-reviews-title" className="f-display">Reviews</h2>
                 </div>
                 <div className="listing-review-summary" aria-label={`${reviewSummary.averageRating.toFixed(1)} out of 5 from ${reviewSummary.reviewCount} reviews`}>
                   <strong>{reviewSummary.averageRating.toFixed(1)}</strong>
@@ -311,7 +307,7 @@ export default function ListingDetails({ itemType, itemId }) {
               </div>
 
               <form className="listing-review-form" onSubmit={submitReview}>
-                <h3 className="f-display">Share your experience</h3>
+                <h3 className="f-display">Write a review</h3>
                 <label htmlFor="reviewer-name">Your name</label>
                 <input id="reviewer-name" className="field" value={reviewerName} maxLength={80}
                   onChange={(event) => setReviewerName(event.target.value)} required />
@@ -337,7 +333,7 @@ export default function ListingDetails({ itemType, itemId }) {
                   <p className="listing-review-error" role="status">Reviews are temporarily unavailable.</p>
                 )}
                 {!reviewsLoading && !reviewError && reviews.length === 0 && (
-                  <p className="listing-review-empty">No reviews yet. Be the first to share your experience.</p>
+                  <p className="listing-review-empty">No reviews yet.</p>
                 )}
                 {reviews.map((review) => (
                   <article className="listing-review-card" key={review.id}>

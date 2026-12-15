@@ -184,7 +184,7 @@ export default function ExperienceDetails({ slug }) {
             <Check size={21} /> Booking request received
           </h2>
           <p className="text-ink-70" style={{ fontSize: 14, lineHeight: 1.6 }}>
-            Request {bookingResult.booking?.id} is awaiting admin review. The team will confirm your booking and verify the payment received.
+            Request {bookingResult.booking?.id} is awaiting review. We’ll confirm availability and payment.
           </p>
           <p className="f-mono text-ocean" style={{ fontSize: 11, marginBottom: 0 }}>
             Payment prompt: {bookingResult.payment?.prompt_status || "not configured"}
@@ -194,7 +194,7 @@ export default function ExperienceDetails({ slug }) {
           </p>
           {bookingResult.payment?.prompt_status === "failed" && (
             <p className="text-coral" style={{ fontSize: 13 }}>
-              Your request is saved, but the phone payment prompt could not be sent. Please contact the team to arrange payment.
+              Request saved. Contact the team to arrange payment.
             </p>
           )}
         </section>
@@ -255,7 +255,7 @@ export default function ExperienceDetails({ slug }) {
               </p>
 
               {bookingResult ? (
-                <p className="text-ink-60" style={{ fontSize: 13 }}>Your request has been submitted. The booking form is locked to prevent duplicate requests.</p>
+                <p className="text-ink-60" style={{ fontSize: 13 }}>Request submitted.</p>
               ) : (
                 <form onSubmit={submitBooking} style={{ display: "grid", gap: 12 }}>
                   <label className="f-mono text-ink-60" htmlFor="experience-date" style={{ fontSize: 10, textTransform: "uppercase" }}>
@@ -288,7 +288,7 @@ export default function ExperienceDetails({ slug }) {
                             setPickupRequested(event.target.checked);
                             if (!event.target.checked && !shareGuestLocation) setLocation(null);
                           }} />
-                        <span><strong>Request pickup</strong><br /><span className="text-ink-60">Share your browser location so the local team can coordinate pickup.</span></span>
+                        <span><strong>Request pickup</strong><br /><span className="text-ink-60">Share your location for pickup.</span></span>
                       </label>
                     </div>
                   )}
@@ -300,7 +300,7 @@ export default function ExperienceDetails({ slug }) {
                           if (!event.target.checked && !pickupRequested) setLocation(null);
                         }} />
                       <span><strong>Share my current location</strong><br />
-                        <span className="text-ink-60">Optional: include your browser location with this booking request.</span>
+                        <span className="text-ink-60">Optional.</span>
                       </span>
                     </label>
                   )}
@@ -345,7 +345,7 @@ export default function ExperienceDetails({ slug }) {
                     {submitting ? "Sending request…" : locationPending ? "Waiting for location…" : "Request to book"}
                   </button>
                   <p className="text-ink-60" style={{ fontSize: 11, lineHeight: 1.5, margin: 0 }}>
-                    Your place is not confirmed until the booking is reviewed and the guide verifies availability.
+                    Confirmed after availability review.
                   </p>
                 </form>
               )}

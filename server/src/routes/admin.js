@@ -592,9 +592,13 @@ adminRouter.post("/media/upload", requireVerifiedAdmin, (req, res, next) => {
   const { itemType, itemId, alt } = req.body;
   const files = req.files || [];
   if (files.length === 0) return res.status(400).json({ error: "Choose at least one JPEG, PNG, WebP or AVIF image." });
-  if (!["property", "tour"].includes(itemType) || !itemId?.trim()) {
+  if (!["property", "tour", "photography"].includes(itemType) || !itemId?.trim()) {
     files.forEach((file) => removeUpload(file.path));
-    return res.status(400).json({ error: "Choose a house or tour before uploading images." });
+    return res.status(400).json({ error: "Choose a photo destination before uploading images." });
+  }
+  if (itemType === "photography" && itemId !== "airbnb-portfolio") {
+    files.forEach((file) => removeUpload(file.path));
+    return res.status(400).json({ error: "Choose the Airbnb photography portfolio destination." });
   }
   try {
     const validImages = await Promise.all(files.map((file) => isValidImage(file.path, file.mimetype)));
@@ -602,11 +606,13 @@ adminRouter.post("/media/upload", requireVerifiedAdmin, (req, res, next) => {
       files.forEach((file) => removeUpload(file.path));
       return res.status(400).json({ error: "One or more uploaded files are not valid supported images." });
     }
-    const table = itemType === "property" ? "properties" : "tours";
-    const listing = await query(`SELECT id FROM ${table} WHERE id = $1`, [itemId]);
-    if (listing.rows.length === 0) {
-      files.forEach((file) => removeUpload(file.path));
-      return res.status(404).json({ error: "Selected listing was not found." });
+    if (itemType !== "photography") {
+      const table = itemType === "property" ? "properties" : "tours";
+      const listing = await query(`SELECT id FROM ${table} WHERE id = $1`, [itemId]);
+      if (listing.rows.length === 0) {
+        files.forEach((file) => removeUpload(file.path));
+        return res.status(404).json({ error: "Selected listing was not found." });
+      }
     }
     const maxOrder = await query(
       "SELECT COALESCE(MAX(sort_order), 0) AS max_order FROM media WHERE item_type = $1 AND item_id = $2",
@@ -687,6 +693,20 @@ adminRouter.patch("/commodities/:id", requireVerifiedAdmin, async (req, res) => 
   } catch (error) {
     console.error("[admin update commodity]", error);
     return res.status(500).json({ error: "Could not update marketplace item." });
+  }
+});
+
+adminRouter.delete("/commodities/:id", requireVerifiedAdmin, async (req, res) => {
+  try {
+    const result = await query("DELETE FROM commodities WHERE id = $1 RETURNING id", [req.params.id]);
+    if (result.rows.length === 0) return res.status(404).json({ error: "Marketplace item not found." });
+    return res.json({ deleted: result.rows[0].id });
+  } catch (error) {
+    if (error.code === "23503") {
+      return res.status(409).json({ error: "This item is referenced by an order and cannot be deleted." });
+    }
+    console.error("[admin delete commodity]", error);
+    return res.status(500).json({ error: "Could not delete marketplace item." });
   }
 });
 

@@ -165,7 +165,7 @@ export default function FilterBar({ filters, onChange, loading }) {
         </p>
       )}
 
-      {loading && <p className="f-mono" style={{ fontSize: 12 }}>Searching the availability index…</p>}
+      {loading && <p className="f-mono" style={{ fontSize: 12 }}>Searching…</p>}
     </div>
   );
 }

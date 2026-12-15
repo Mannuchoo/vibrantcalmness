@@ -29,11 +29,7 @@ export default function Destinations() {
 
   return (
     <div className="max-w-5" style={{ paddingTop: 56, paddingBottom: 56 }}>
-      <p className="f-mono text-ocean" style={{ fontSize: 11, textTransform: "uppercase" }}>Destination guides</p>
-      <h1 className="f-display text-ink" style={{ fontSize: 34, margin: "8px 0 10px" }}>Explore Kenya, place by place</h1>
-      <p className="text-ink-60" style={{ fontSize: 15, maxWidth: 720, marginBottom: 28 }}>
-        Find practical local context, standout places and direct links to stays and activities in each destination.
-      </p>
+      <h1 className="f-display text-ink" style={{ fontSize: 34, margin: "8px 0 24px" }}>Destinations</h1>
 
       {loading && <p className="f-mono" role="status" style={{ fontSize: 13 }}>Loading destinations…</p>}
       {error && <p className="text-coral" role="alert" style={{ fontSize: 14 }}>{error}</p>}
@@ -68,7 +64,7 @@ export default function Destinations() {
 
                 {highlights.length > 0 && (
                   <section style={{ marginTop: 20 }}>
-                    <h4 className="f-mono text-ocean" style={{ fontSize: 10, textTransform: "uppercase", margin: "0 0 10px" }}>Local highlights</h4>
+                    <h4 className="f-mono text-ocean" style={{ fontSize: 10, textTransform: "uppercase", margin: "0 0 10px" }}>Highlights</h4>
                     <ul style={{ display: "grid", gap: 9, listStyle: "none", margin: 0, padding: 0 }}>
                       {highlights.map((highlight, index) => {
                         const name = typeof highlight === "string" ? highlight : highlight.name;
@@ -109,7 +105,7 @@ export default function Destinations() {
                 </p>
                 <section style={{ marginTop: 16, paddingTop: 16, borderTop: "1px solid var(--ice-2)" }}>
                   <h4 className="f-mono text-ocean" style={{ fontSize: 10, textTransform: "uppercase", margin: "0 0 10px" }}>
-                    Pairs Well With This Area
+                    Activities
                   </h4>
                   {pairedExperiences.length ? (
                     <div style={{ display: "grid", gap: 8 }}>
@@ -124,7 +120,7 @@ export default function Destinations() {
                         </Link>
                       ))}
                     </div>
-                  ) : <p className="text-ink-60" style={{ fontSize: 12, margin: 0 }}>More local experiences coming soon.</p>}
+                  ) : <p className="text-ink-60" style={{ fontSize: 12, margin: 0 }}>Coming soon.</p>}
                 </section>
               </div>
 
@@ -134,7 +130,7 @@ export default function Destinations() {
                   className="btn-ocean f-mono"
                   style={{ minHeight: 46, padding: "11px 12px", borderRadius: 999, display: "flex", justifyContent: "center", alignItems: "center", gap: 6, textAlign: "center", textDecoration: "none", fontSize: 10, textTransform: "uppercase" }}
                 >
-                  View Stays in {destination.name}
+                  Stays
                   <ArrowRight size={14} aria-hidden="true" />
                 </Link>
                 <Link
@@ -142,7 +138,7 @@ export default function Destinations() {
                   className="btn-paper f-mono"
                   style={{ minHeight: 46, padding: "11px 12px", border: "1px solid var(--ice-2)", borderRadius: 999, display: "flex", justifyContent: "center", alignItems: "center", gap: 6, textAlign: "center", textDecoration: "none", fontSize: 10, textTransform: "uppercase" }}
                 >
-                  Explore Activities
+                  Activities
                   <ArrowRight size={14} aria-hidden="true" />
                 </Link>
               </div>

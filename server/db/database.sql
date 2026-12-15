@@ -515,12 +515,27 @@ CREATE TABLE IF NOT EXISTS tour_activities (
 ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS media (
   id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  item_type   TEXT NOT NULL CHECK (item_type IN ('property', 'tour')),
+  item_type   TEXT NOT NULL CHECK (item_type IN ('property', 'tour', 'photography')),
   item_id     TEXT NOT NULL,
   url         TEXT NOT NULL,
   alt         TEXT,
   sort_order  INTEGER NOT NULL DEFAULT 0,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE media DROP CONSTRAINT IF EXISTS media_item_type_check;
+ALTER TABLE media ADD CONSTRAINT media_item_type_check
+  CHECK (item_type IN ('property', 'tour', 'photography'));
+CREATE TABLE IF NOT EXISTS photography_likes (
+  media_id    UUID NOT NULL REFERENCES media(id) ON DELETE CASCADE,
+  visitor_id  UUID NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (media_id, visitor_id)
+);
+CREATE TABLE IF NOT EXISTS photography_views (
+  media_id    UUID NOT NULL REFERENCES media(id) ON DELETE CASCADE,
+  visitor_id  UUID NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (media_id, visitor_id)
 );
 ---------------------------------------------------------------------------
 -- LISTING REVIEWS — guest ratings and comments for houses and tours

@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Camera, MapPin } from "lucide-react";
+import { MapPin } from "lucide-react";
 import Badge from "../../components/Badge.jsx";
 import { api, currency } from "../../lib/api.js";
 import { DESTINATIONS } from "../../lib/destinations.js";
@@ -53,14 +53,12 @@ function StaysContent() {
 
   return (
     <div className="max-w-5" style={{ paddingTop: 56, paddingBottom: 56 }}>
-      <p className="f-mono text-ocean" style={{ fontSize: 11, textTransform: "uppercase" }}>Accommodation</p>
-      <h1 className="f-display text-ink" style={{ fontSize: 30, marginTop: 8 }}>Sample listings</h1>
-      <p className="text-ink-60" style={{ fontSize: 14, marginBottom: 24 }}>Placeholder inventory for this prototype — replace with your live listings via the database.</p>
+      <h1 className="f-display text-ink" style={{ fontSize: 30, marginTop: 8 }}>Stays</h1>
 
       {destinationFilter && (
         <div className="card" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: 12, marginBottom: 18 }}>
           <p className="f-mono text-ocean" style={{ fontSize: 11, margin: 0 }}>
-            Destination filter: <strong>{destinationName}</strong>
+            Destination: <strong>{destinationName}</strong>
           </p>
           <button type="button" className="btn-ocean f-mono" onClick={clearDestination}
             style={{ borderRadius: 999, padding: "8px 13px", fontSize: 10, textTransform: "uppercase" }}>
@@ -98,9 +96,6 @@ function StaysContent() {
           <div key={p.id} className="card" style={{ overflow: "hidden", display: "flex", flexDirection: "column" }}>
             <div className="stay-card-image">
               <img src={propertyPhoto} alt={`${p.name} property`} loading="lazy" />
-              {p.shot_by_vibrantcalmness && (
-                <span className="stay-photo-proof"><Camera size={14} aria-hidden="true" />Shot by Vibrantcalmness</span>
-              )}
             </div>
             <div style={{ padding: 20, flex: 1 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>

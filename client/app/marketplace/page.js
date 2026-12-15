@@ -121,9 +121,7 @@ export default function Marketplace() {
   return (
     <main className="max-w-5" style={{ paddingTop: 48, paddingBottom: 72 }}>
       <header style={{ maxWidth: 760, marginBottom: 28 }}>
-        <p className="f-mono text-ocean" style={{ fontSize: 11, textTransform: "uppercase" }}>Local marketplace</p>
-        <h1 className="f-display text-ink" style={{ fontSize: 38, marginTop: 8 }}>Good finds for your Kenya trip.</h1>
-        <p className="text-ink-70" style={{ fontSize: 16 }}>Book local experiences and essentials. Guest checkout is welcome.</p>
+        <h1 className="f-display text-ink" style={{ fontSize: 38 }}>Marketplace</h1>
       </header>
       <div className="grid grid-3" style={{ gap: 18 }}>
         <section style={{ gridColumn: "span 2" }}>

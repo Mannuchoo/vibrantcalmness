@@ -74,6 +74,18 @@ export const api = {
     request(`/experiences/${encodeURIComponent(slug)}${qs({ date })}`, { cache: "no-store" }),
   getPhotographyPackages: (audience, destination) =>
     request(`/photography${qs({ audience, destination })}`, { cache: "no-store" }),
+  getPhotographyPortfolio: (visitorId) =>
+    request(`/photography/portfolio${qs({ visitorId })}`, { cache: "no-store" }),
+  viewPhotographyPhoto: (photoId, visitorId) =>
+    request(`/photography/portfolio/${encodeURIComponent(photoId)}/view`, {
+      method: "POST",
+      body: JSON.stringify({ visitorId }),
+    }),
+  likePhotographyPhoto: (photoId, visitorId) =>
+    request(`/photography/portfolio/${encodeURIComponent(photoId)}/like`, {
+      method: "POST",
+      body: JSON.stringify({ visitorId }),
+    }),
   bookPhotography: (booking) =>
     request("/photography/book", { method: "POST", body: JSON.stringify(booking) }),
 

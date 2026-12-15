@@ -11,15 +11,15 @@ import { useCart, tourToCartItem, propertyToCartItem } from "../../lib/cartConte
 import { DESTINATIONS } from "../../lib/destinations.js";
 
 const SITE_PAGES = [
-  { href: "/", name: "Home", description: "Coastal Kenya stays, tours and local support." },
-  { href: "/stays", name: "Stays", description: "Verified rental homes and places to stay." },
-  { href: "/search", name: "Experiences", description: "Tours, activities and local excursions." },
-  { href: "/experiences", name: "Curated activities", description: "Book local guided experiences in Kenya." },
-  { href: "/destinations", name: "Destinations", description: "Explore coastal towns and travel highlights." },
-  { href: "/marketplace", name: "Marketplace", description: "Local products, essentials and experiences." },
-  { href: "/book", name: "Booking", description: "Plan a booking and share your trip details." },
-  { href: "/contact", name: "Contact", description: "Get in touch with the local support team." },
-  { href: "/cart", name: "Cart", description: "Review your selected stays and tours." },
+  { href: "/", name: "Home", description: "Coastal Kenya" },
+  { href: "/stays", name: "Stays", description: "Places to stay" },
+  { href: "/search", name: "Experiences", description: "Tours and activities" },
+  { href: "/experiences", name: "Curated activities", description: "Guided experiences" },
+  { href: "/destinations", name: "Destinations", description: "Coastal towns" },
+  { href: "/marketplace", name: "Marketplace", description: "Local products" },
+  { href: "/book", name: "Booking", description: "Book a stay" },
+  { href: "/contact", name: "Contact", description: "Contact details" },
+  { href: "/cart", name: "Cart", description: "Selected stays and tours" },
 ];
 
 export default function Search() {
@@ -148,11 +148,7 @@ function SearchContent() {
 
   return (
     <div className="max-w-5" style={{ paddingTop: 56, paddingBottom: 56 }}>
-      <p className="f-mono text-ocean" style={{ fontSize: 11, textTransform: "uppercase" }}>Dual-Search &amp; Filtering</p>
-      <h1 className="f-display text-ink" style={{ fontSize: 30, marginTop: 8 }}>Find stays &amp; excursions</h1>
-      <p className="text-ink-60" style={{ fontSize: 14, marginBottom: 24 }}>
-        One availability index across stays and tour add-ons. Filter by location, category, dates — or combine them all.
-      </p>
+      <h1 className="f-display text-ink" style={{ fontSize: 30, marginTop: 8 }}>Search</h1>
 
       <FilterBar filters={filters} onChange={setFilters} loading={loading} />
 
@@ -230,7 +226,7 @@ function SearchContent() {
       {/* Tours */}
       {results.tours.length > 0 && (
         <section>
-          <h2 className="f-display text-ink" style={{ fontSize: 20, marginBottom: 12 }}>Tour add-ons ({results.tours.length})</h2>
+          <h2 className="f-display text-ink" style={{ fontSize: 20, marginBottom: 12 }}>Activities ({results.tours.length})</h2>
           <div className="grid grid-2">
             {results.tours.map((t) => (
               <div key={t.id} className="card" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 8 }}>
@@ -275,7 +271,7 @@ function SearchContent() {
       {hasAdditionalResults && (
         <section style={{ marginTop: 32 }}>
           <h2 className="f-display text-ink" style={{ fontSize: 20, marginBottom: 12 }}>
-            More matches across the site
+            More results
           </h2>
           <div className="grid grid-3">
             {siteResults.commodities.map((item) => (

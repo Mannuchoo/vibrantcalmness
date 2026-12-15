@@ -26,7 +26,6 @@ function makeGalleryItems(properties, tours) {
     category: "Stay",
     title: item.name,
     subtitle: item.location,
-    description: item.blurb,
     action: "View",
     href: `/listing?type=property&id=${encodeURIComponent(item.id)}`,
     price: `${currency(item.price)}/night`,
@@ -45,7 +44,6 @@ function makeGalleryItems(properties, tours) {
       category: "Destination",
       title: destination.name,
       subtitle: destination.tag,
-      description: destination.copy,
       action: "Explore destination",
       href: `/stays?destination=${encodeURIComponent(destination.slug)}`,
       Icon: MapPin,
@@ -58,7 +56,6 @@ function makeGalleryItems(properties, tours) {
     category: "Activity",
     title: item.name,
     subtitle: [item.activity, item.location].filter(Boolean).join(" · "),
-    description: item.blurb,
     action: "View",
     href: `/listing?type=tour&id=${encodeURIComponent(item.id)}`,
     price: `${currency(item.price)} / person`,
@@ -166,10 +163,8 @@ export default function HomeExperienceGallery() {
     <section className="max-w-5 home-showcase" aria-labelledby="home-showcase-title">
       <div className="home-section-heading">
         <div>
-          <p className="f-mono text-ocean home-section-eyebrow">Stay · explore · experience</p>
-          <h2 id="home-showcase-title" className="f-display text-ink">Find your next moment</h2>
+          <h2 id="home-showcase-title" className="f-display text-ink">Explore</h2>
         </div>
-        <p>Browse stays, destinations and local activities.</p>
       </div>
 
       {loading && <p className="f-mono home-showcase-status" role="status">Loading stays and activities…</p>}
@@ -209,7 +204,6 @@ export default function HomeExperienceGallery() {
                 </div>
                 <h3 className="f-display">{item.title}</h3>
                 {item.subtitle && <p className="home-showcase-subtitle">{item.subtitle}</p>}
-                {item.description && <p className="home-showcase-description">{item.description}</p>}
                 <Link className="home-showcase-link" href={item.href}>
                   {item.action}<ArrowRight size={15} aria-hidden="true" />
                 </Link>

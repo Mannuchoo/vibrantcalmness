@@ -120,7 +120,7 @@ function BookContent() {
       <div className="max-w-md" style={{ paddingTop: 96, paddingBottom: 96, textAlign: "center" }}>
         <CheckCircle2 className="text-ocean" size={44} style={{ margin: "0 auto" }} />
         <h1 className="f-display text-ink" style={{ fontSize: 24, marginTop: 16 }}>Request sent</h1>
-        <p className="text-ink-70" style={{ fontSize: 14, marginTop: 8 }}>We've logged your booking request. Our team will confirm availability and pricing with you directly.</p>
+        <p className="text-ink-70" style={{ fontSize: 14, marginTop: 8 }}>We’ll confirm availability and price.</p>
         <button onClick={() => setStatus("idle")} className="f-mono text-ocean" style={{ fontSize: 11, textTransform: "uppercase", marginTop: 24, textDecoration: "underline", background: "none", border: "none", cursor: "pointer" }}>
           Submit another request
         </button>
@@ -130,9 +130,8 @@ function BookContent() {
 
   return (
     <div className="max-w-lg" style={{ paddingTop: 56, paddingBottom: 56 }}>
-      <p className="f-mono text-ocean" style={{ fontSize: 11, textTransform: "uppercase" }}>Booking Request</p>
-      <h1 className="f-display text-ink" style={{ fontSize: 28, marginTop: 8 }}>Request to book</h1>
-      <p className="text-ink-60" style={{ fontSize: 14, marginBottom: 28 }}>This sends a request — it doesn't charge you. We'll follow up to confirm.</p>
+      <h1 className="f-display text-ink" style={{ fontSize: 28, marginBottom: 20 }}>Book a stay</h1>
+      <p className="text-ink-60" style={{ fontSize: 13, marginBottom: 20 }}>No charge until confirmed.</p>
 
       <form onSubmit={(event) => { event.preventDefault(); submit(); }} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
         <div>
@@ -165,10 +164,8 @@ function BookContent() {
               onChange={(event) => update("addPhotoshoot", event.target.checked)} />
             <span className="stay-photoshoot-icon"><Camera size={19} aria-hidden="true" /></span>
             <span className="stay-photoshoot-copy">
-              <strong>Add a Personal Coastal Photoshoot</strong>
-              <span>{photoshootPackage
-                ? `${Number(photoshootPackage.duration_hours)} hours · ${(photoshootPackage.deliverables || []).find((item) => /edited/i.test(item)) || "Edited coastal portraits"}`
-                : "Optional golden-hour session and edited coastal portraits"}</span>
+              <strong>Add a photoshoot</strong>
+              {photoshootPackage && <span>{Number(photoshootPackage.duration_hours)} hours</span>}
             </span>
             <span className="stay-photoshoot-price">
               {photoshootPackage ? currency(photoshootPackage.price_kes) : "Loading"}
@@ -199,7 +196,7 @@ function BookContent() {
               <div className="photo-location-control">
                 <div>
                   <strong><MapPin size={16} aria-hidden="true" /> Shoot location pin (optional)</strong>
-                  <p>Share your browser location to help coordinate the meeting point.</p>
+                  <p>Optional shoot location.</p>
                 </div>
                 <button type="button" className="photo-location-button" onClick={shareLocation}>
                   <Navigation size={15} aria-hidden="true" />
