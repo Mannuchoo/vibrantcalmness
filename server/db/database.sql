@@ -195,6 +195,7 @@ CREATE TABLE IF NOT EXISTS experiences (
   meeting_point       TEXT NOT NULL,
   pickup_available   BOOLEAN NOT NULL DEFAULT TRUE,
   included_items      TEXT[] NOT NULL DEFAULT '{}',
+  vibe_tags           TEXT[] NOT NULL DEFAULT '{}',
   guide_contact       VARCHAR(80) NOT NULL,
   what_to_bring       TEXT,
   hero_image_url      TEXT,
@@ -202,6 +203,7 @@ CREATE TABLE IF NOT EXISTS experiences (
   created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE experiences ADD COLUMN IF NOT EXISTS vibe_tags TEXT[] NOT NULL DEFAULT '{}';
 
 INSERT INTO experiences
   (slug, destination_slug, title, category, summary, duration_hours, price_per_person_kes,
@@ -314,6 +316,7 @@ ON CONFLICT (slug) DO UPDATE SET
   updated_at = now();
 CREATE INDEX IF NOT EXISTS idx_experiences_destination_active
   ON experiences(destination_slug, is_active, category);
+CREATE INDEX IF NOT EXISTS idx_experiences_vibe_tags ON experiences USING GIN (vibe_tags);
 
 ---------------------------------------------------------------------------
 -- PHOTOGRAPHY — coastal sessions for guests and property shoots for hosts
@@ -330,10 +333,14 @@ CREATE TABLE IF NOT EXISTS photography_packages (
   deliverables    TEXT[] NOT NULL DEFAULT '{}',
   time_slots      TEXT[] NOT NULL DEFAULT '{"07:30 AM (Morning Light)", "04:30 PM (Golden Hour)"}',
   sample_images   TEXT[] NOT NULL DEFAULT '{}',
+  vibe_tags       TEXT[] NOT NULL DEFAULT '{}',
   is_active       BOOLEAN NOT NULL DEFAULT TRUE
 );
+ALTER TABLE photography_packages ADD COLUMN IF NOT EXISTS vibe_tags TEXT[] NOT NULL DEFAULT '{}';
 CREATE INDEX IF NOT EXISTS idx_photography_packages_audience_active
   ON photography_packages(audience, is_active, destination_slug);
+CREATE INDEX IF NOT EXISTS idx_photography_packages_vibe_tags
+  ON photography_packages USING GIN (vibe_tags);
 
 INSERT INTO photography_packages
   (slug, audience, destination_slug, title, summary, duration_hours, price_kes,
@@ -465,8 +472,10 @@ CREATE TABLE IF NOT EXISTS properties (
   cleaner_contact TEXT,
   chef_contact TEXT,
   chef_extra_cost_note TEXT,
+  vibe_tags   TEXT[] NOT NULL DEFAULT '{}',
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE properties ADD COLUMN IF NOT EXISTS vibe_tags TEXT[] NOT NULL DEFAULT '{}';
 ALTER TABLE properties ADD COLUMN IF NOT EXISTS shot_by_vibrantcalmness BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE properties ADD COLUMN IF NOT EXISTS latitude NUMERIC(9,6);
 ALTER TABLE properties ADD COLUMN IF NOT EXISTS longitude NUMERIC(9,6);
@@ -557,7 +566,7 @@ CREATE INDEX IF NOT EXISTS idx_listing_reviews_target
 ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS availability_blocks (
   id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  item_type   TEXT NOT NULL CHECK (item_type IN ('property', 'tour')),
+  item_type   TEXT NOT NULL CHECK (item_type IN ('property', 'tour', 'experience', 'photography')),
   item_id     TEXT NOT NULL,
   start_date  DATE NOT NULL,
   end_date    DATE NOT NULL,
@@ -565,6 +574,9 @@ CREATE TABLE IF NOT EXISTS availability_blocks (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
   CHECK (end_date > start_date)
 );
+ALTER TABLE availability_blocks DROP CONSTRAINT IF EXISTS availability_blocks_item_type_check;
+ALTER TABLE availability_blocks ADD CONSTRAINT availability_blocks_item_type_check
+  CHECK (item_type IN ('property', 'tour', 'experience', 'photography'));
 
 ---------------------------------------------------------------------------
 -- INVENTORY LOCKS — temporary holds created during checkout (10 min TTL).
@@ -572,7 +584,7 @@ CREATE TABLE IF NOT EXISTS availability_blocks (
 CREATE TABLE IF NOT EXISTS inventory_locks (
   id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   session_id  TEXT NOT NULL,
-  item_type   TEXT NOT NULL CHECK (item_type IN ('property', 'tour')),
+  item_type   TEXT NOT NULL CHECK (item_type IN ('property', 'tour', 'experience', 'photography')),
   item_id     TEXT NOT NULL,
   date_from   DATE NOT NULL,
   date_to     DATE NOT NULL,
@@ -581,6 +593,9 @@ CREATE TABLE IF NOT EXISTS inventory_locks (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
   CHECK (date_to > date_from)
 );
+ALTER TABLE inventory_locks DROP CONSTRAINT IF EXISTS inventory_locks_item_type_check;
+ALTER TABLE inventory_locks ADD CONSTRAINT inventory_locks_item_type_check
+  CHECK (item_type IN ('property', 'tour', 'experience', 'photography'));
 CREATE INDEX IF NOT EXISTS idx_locks_session ON inventory_locks(session_id);
 CREATE INDEX IF NOT EXISTS idx_locks_expires ON inventory_locks(expires_at);
 CREATE INDEX IF NOT EXISTS idx_locks_item    ON inventory_locks(item_type, item_id);
@@ -624,6 +639,8 @@ CREATE TABLE IF NOT EXISTS bookings (
   total_kes    INTEGER NOT NULL DEFAULT 0,
   amount_paid_kes INTEGER NOT NULL DEFAULT 0,
   funds_counted BOOLEAN NOT NULL DEFAULT FALSE,
+  admin_status TEXT NOT NULL DEFAULT 'pending',
+  meeting_point_note TEXT,
   commission_total NUMERIC(10,2),
   net_total    NUMERIC(10,2),
   currency     TEXT NOT NULL DEFAULT 'KES',
@@ -650,6 +667,8 @@ ALTER TABLE bookings ADD COLUMN IF NOT EXISTS photoshoot_slot VARCHAR(60);
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS photoshoot_fee_kes NUMERIC(10,2) NOT NULL DEFAULT 0;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS amount_paid_kes INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS funds_counted BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS admin_status TEXT NOT NULL DEFAULT 'pending';
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS meeting_point_note TEXT;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS check_in_time TIME;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS check_out_time TIME;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS confirmed_at TIMESTAMPTZ;
@@ -673,6 +692,16 @@ ALTER TABLE bookings ADD COLUMN IF NOT EXISTS amount_due_kes INTEGER;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS payment_prompt_status TEXT NOT NULL DEFAULT 'not_configured';
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS payment_provider_reference TEXT;
 UPDATE bookings SET funds_counted = TRUE WHERE amount_paid_kes > 0 AND funds_counted = FALSE;
+UPDATE bookings
+SET admin_status = CASE
+  WHEN status IN ('approved', 'confirmed', 'scheduled') THEN 'approved'
+  WHEN status IN ('unavailable', 'cancelled') THEN 'rejected'
+  ELSE 'pending'
+END
+WHERE admin_status = 'pending' AND status <> 'pending_review';
+ALTER TABLE bookings DROP CONSTRAINT IF EXISTS bookings_admin_status_check;
+ALTER TABLE bookings ADD CONSTRAINT bookings_admin_status_check
+  CHECK (admin_status IN ('pending', 'approved', 'rejected'));
 ALTER TABLE bookings DROP CONSTRAINT IF EXISTS bookings_status_check;
 UPDATE bookings SET status = 'pending_review' WHERE status = 'pending';
 ALTER TABLE bookings ALTER COLUMN status SET DEFAULT 'pending_review';
@@ -691,17 +720,22 @@ CREATE INDEX IF NOT EXISTS idx_bookings_session ON bookings(session_id);
 CREATE TABLE IF NOT EXISTS booking_items (
   id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   booking_id  UUID NOT NULL REFERENCES bookings(id) ON DELETE CASCADE,
-  item_type   TEXT NOT NULL CHECK (item_type IN ('property', 'tour')),
+  item_type   TEXT NOT NULL CHECK (item_type IN ('property', 'tour', 'experience', 'photography')),
   item_id     TEXT NOT NULL,
   date_from   DATE NOT NULL,
   date_to     DATE NOT NULL,
   time_from   TIME,
   time_to     TIME,
+  time_slot   TEXT,
   guests      INTEGER NOT NULL DEFAULT 1,
   unit_price  INTEGER NOT NULL,
   total_price INTEGER NOT NULL,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE booking_items DROP CONSTRAINT IF EXISTS booking_items_item_type_check;
+ALTER TABLE booking_items ADD CONSTRAINT booking_items_item_type_check
+  CHECK (item_type IN ('property', 'tour', 'experience', 'photography'));
+ALTER TABLE booking_items ADD COLUMN IF NOT EXISTS time_slot TEXT;
 ALTER TABLE booking_items ADD COLUMN IF NOT EXISTS time_from TIME;
 ALTER TABLE booking_items ADD COLUMN IF NOT EXISTS time_to TIME;
 CREATE INDEX IF NOT EXISTS idx_booking_items_booking ON booking_items(booking_id);
@@ -840,6 +874,48 @@ WHERE p.destination_slug IS NULL
     OR (d.slug = 'mombasa-malindi-highway' AND lower(btrim(p.location)) = 'mombasa')
   );
 CREATE INDEX IF NOT EXISTS idx_properties_destination_slug ON properties(destination_slug);
+CREATE INDEX IF NOT EXISTS idx_properties_vibe_tags ON properties USING GIN (vibe_tags);
+
+UPDATE properties SET vibe_tags = CASE id
+  WHEN 'shz-01' THEN ARRAY['Quiet Creek & Mangroves', 'Golden-Hour Portrait Spots']
+  WHEN 'shz-02' THEN ARRAY['White-Sand Beachfront', 'Golden-Hour Portrait Spots']
+  WHEN 'wtm-01' THEN ARRAY['Coral Reef & Snorkeling', 'White-Sand Beachfront']
+  WHEN 'wtm-02' THEN ARRAY['Quiet Creek & Mangroves', 'Golden-Hour Portrait Spots']
+  WHEN 'dia-01' THEN ARRAY['White-Sand Beachfront', 'Golden-Hour Portrait Spots']
+  WHEN 'dia-02' THEN ARRAY['White-Sand Beachfront', 'Coral Reef & Snorkeling']
+  ELSE vibe_tags
+END
+WHERE id IN ('shz-01', 'shz-02', 'wtm-01', 'wtm-02', 'dia-01', 'dia-02');
+
+UPDATE experiences SET vibe_tags = CASE slug
+  WHEN 'mida-creek-sunset-boat-boardwalk' THEN ARRAY['Quiet Creek & Mangroves', 'Golden-Hour Portrait Spots']
+  WHEN 'diani-coral-reef-snorkeling-dolphin-trip' THEN ARRAY['Coral Reef & Snorkeling', 'White-Sand Beachfront']
+  WHEN 'shanzu-old-town-fort-jesus-heritage-walk' THEN ARRAY['Golden-Hour Portrait Spots']
+  WHEN 'watamu-reef-and-turtle-conservation' THEN ARRAY['Coral Reef & Snorkeling', 'White-Sand Beachfront']
+  WHEN 'diani-swahili-breakfast-and-beach-wellness' THEN ARRAY['White-Sand Beachfront']
+  WHEN 'shanzu-bamburi-coast-and-market-walk' THEN ARRAY['White-Sand Beachfront']
+  ELSE vibe_tags
+END
+WHERE slug IN (
+  'mida-creek-sunset-boat-boardwalk',
+  'diani-coral-reef-snorkeling-dolphin-trip',
+  'shanzu-old-town-fort-jesus-heritage-walk',
+  'watamu-reef-and-turtle-conservation',
+  'diani-swahili-breakfast-and-beach-wellness',
+  'shanzu-bamburi-coast-and-market-walk'
+);
+
+UPDATE photography_packages SET
+  destination_slug = CASE slug
+    WHEN 'golden-hour-beach-reef-portrait-session' THEN 'diani'
+    ELSE destination_slug
+  END,
+  vibe_tags = CASE slug
+    WHEN 'golden-hour-beach-reef-portrait-session' THEN ARRAY['Golden-Hour Portrait Spots', 'White-Sand Beachfront']
+    WHEN 'mida-creek-sunset-boardwalk-editorial-shoot' THEN ARRAY['Quiet Creek & Mangroves', 'Golden-Hour Portrait Spots']
+    ELSE vibe_tags
+  END
+WHERE slug IN ('golden-hour-beach-reef-portrait-session', 'mida-creek-sunset-boardwalk-editorial-shoot');
 
 UPDATE properties SET
   house_number = COALESCE(house_number, CASE id

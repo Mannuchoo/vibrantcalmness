@@ -135,14 +135,18 @@ async function adminRequest(path, token, options = {}) {
   return payload;
 }
 
-async function fetchAdminView(tabId, token) {
+async function fetchAdminView(tabId, token, bookingFilter = "all") {
   const tab = tabs.find((item) => item.id === tabId);
   if (tabId === "bookings") {
     const [bookings, listings] = await Promise.all([
-      adminRequest("/admin/bookings", token),
+      adminRequest(`/admin/bookings?filter=${encodeURIComponent(bookingFilter)}`, token),
       adminRequest("/admin/listings", token),
     ]);
-    return { bookings, properties: listings.properties };
+    return {
+      bookings: bookings.bookings,
+      bookingSummary: bookings.summary,
+      properties: listings.properties,
+    };
   }
   if (tabId === "photos") {
     const [media, listings] = await Promise.all([
@@ -239,6 +243,7 @@ function numericValue(value) {
 
 export default function Admin() {
   const [tab, setTab] = useState(null);
+  const [bookingFilter, setBookingFilter] = useState("all");
   const [token, setToken] = useState("");
   const [admin, setAdmin] = useState(null);
   const [data, setData] = useState(null);
@@ -319,10 +324,20 @@ export default function Admin() {
     setTab(activeTab);
     setData(null);
     try {
-      setData(await fetchAdminView(activeTab, accessToken));
+      setData(await fetchAdminView(activeTab, accessToken, bookingFilter));
     } catch (requestError) {
       setError(requestError.message);
       if (requestError.status === 401) logout();
+    }
+  };
+
+  const selectBookingFilter = async (filter) => {
+    setBookingFilter(filter);
+    setError("");
+    try {
+      setData(await fetchAdminView("bookings", token, filter));
+    } catch (requestError) {
+      setError(requestError.message);
     }
   };
 
@@ -597,7 +612,7 @@ export default function Admin() {
       setBookingForm(EMPTY_BOOKING);
       setNotice("Booking request created.");
       logActivity(`Created booking for ${bookingForm.name}`);
-      setData(await fetchAdminView("bookings", token));
+      setData(await fetchAdminView("bookings", token, bookingFilter));
     } catch (requestError) {
       setError(requestError.message);
     }
@@ -639,7 +654,10 @@ export default function Admin() {
   const changeBookingApproval = (bookingId, field, value) => {
     setBookingApprovalForms((current) => ({
       ...current,
-      [bookingId]: { amountKes: "", method: "M-Pesa", reference: "", notes: "", ...current[bookingId], [field]: value },
+      [bookingId]: {
+        amountKes: "", method: "M-Pesa", reference: "", notes: "", meetingPointNote: "",
+        ...current[bookingId], [field]: value,
+      },
     }));
   };
 
@@ -687,12 +705,14 @@ export default function Admin() {
             method: approvalForm.method || "M-Pesa",
             reference: approvalForm.reference || "",
             notes: approvalForm.notes || "",
+            meeting_point_note: approvalForm.meetingPointNote || "",
           }
           : { status, ...schedule }),
         }
       );
       const updatedBooking = approval ? result.booking : result;
       replaceBooking(updatedBooking);
+      setData(await fetchAdminView("bookings", token, bookingFilter));
       setNotice(approval
         ? `${result.emailMessage} KES ${Number(approvalForm.amountKes).toLocaleString()} recorded as received.`
         : status === "unavailable"
@@ -752,7 +772,7 @@ export default function Admin() {
       setPhotoForm((current) => ({ ...current, alt: "", files: [] }));
       setNotice(`${uploadedCount} ${uploadedCount === 1 ? "photo" : "photos"} uploaded to the selected destination.`);
       logActivity(`Uploaded ${uploadedCount} photos for ${photoForm.itemType} ${photoForm.itemId}`);
-      setData(await fetchAdminView(tab, token));
+      setData(await fetchAdminView(tab, token, bookingFilter));
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -768,7 +788,7 @@ export default function Admin() {
       await adminRequest(`/admin/media/${encodeURIComponent(photoId)}`, token, { method: "DELETE" });
       setNotice("Photo removed.");
       logActivity(`Removed photo ${photoId}`);
-      setData(await fetchAdminView(tab, token));
+      setData(await fetchAdminView(tab, token, bookingFilter));
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -944,6 +964,24 @@ export default function Admin() {
             </section>
             <section className="admin-panel">
               <SectionHeading Icon={CalendarCheck}>Booking requests</SectionHeading>
+              <div className="booking-kpi-strip">
+                <div><span>Pending Approvals</span><strong>{Number(data.bookingSummary?.pending_count || 0).toLocaleString()}</strong></div>
+                <div><span>Approved &amp; Counted Funds (KES)</span><strong>{Number(data.bookingSummary?.counted_funds_kes || 0).toLocaleString()}</strong></div>
+                <div><span>Photoshoot Add-ons</span><strong>{Number(data.bookingSummary?.photoshoot_count || 0).toLocaleString()}</strong></div>
+              </div>
+              <div className="booking-filter-row" role="group" aria-label="Filter booking requests">
+                {[
+                  ["all", "All"],
+                  ["pending", "Pending Approval"],
+                  ["approved", "Approved (Funds Counted)"],
+                  ["photoshoot", "Photoshoot Add-ons"],
+                ].map(([filter, label]) => (
+                  <button type="button" key={filter}
+                    className={`booking-filter-pill${bookingFilter === filter ? " active" : ""}`}
+                    aria-pressed={bookingFilter === filter}
+                    onClick={() => selectBookingFilter(filter)}>{label}</button>
+                ))}
+              </div>
               {data.bookings.length === 0 && <EmptyState>No bookings to show.</EmptyState>}
               <div className="booking-request-list">
                 {data.bookings.map((booking) => {
@@ -961,6 +999,11 @@ export default function Admin() {
                   const amountPaidKes = Number(booking.amount_paid_kes || 0);
                   const remainingKes = Math.max(totalKes - amountPaidKes, 0);
                   const items = Array.isArray(booking.items) ? booking.items : [];
+                  const hasPhotoshoot = booking.add_photoshoot || booking.item_type === "photography" ||
+                    items.some((item) => item.item_type === "photography");
+                  const adminStatusLabel = booking.admin_status === "approved"
+                    ? booking.funds_counted ? "Approved • Funds Counted" : "Approved — Funds Not Counted"
+                    : booking.admin_status === "rejected" ? "Rejected" : "Pending Approval";
                   const bookedListings = items.length
                     ? items.map((item) => `${item.item_name || item.item_id}${item.item_location ? ` · ${item.item_location}` : ""} (${item.item_type === "property" ? "stay" : "activity"})`).join(", ")
                     : `${booking.property_name || "Booking request"}${booking.location ? ` · ${booking.location}` : ""}`;
@@ -986,7 +1029,16 @@ export default function Admin() {
                           {booking.confirmation_admin_name ? ` by ${booking.confirmation_admin_name}` : ""}
                         </span>}
                       </div>
-                      <span className={`booking-status status-${booking.status}`}>{String(booking.status).replace(/_/g, " ")}</span>
+                      <div className="booking-status-badges">
+                        <span className={`booking-status status-${booking.admin_status || booking.status}`}>
+                          {adminStatusLabel}
+                        </span>
+                        {hasPhotoshoot && <span className="booking-camera-badge">
+                          <Camera size={13} aria-hidden="true" />
+                          {booking.photoshoot_slot || booking.time_slot ||
+                            items.find((item) => item.item_type === "photography")?.time_slot || "Photoshoot"}
+                        </span>}
+                      </div>
                     </header>
 
                     <div className="booking-summary">
@@ -1008,6 +1060,10 @@ export default function Admin() {
                         <span>Stay photoshoot add-on</span>
                         <strong>{booking.photoshoot_slot || "Time not set"} · KES {Number(booking.photoshoot_fee_kes || 0).toLocaleString()}</strong>
                       </div>}
+                      {booking.meeting_point_note && <div>
+                        <span>Meeting point / check-in note</span>
+                        <strong>{booking.meeting_point_note}</strong>
+                      </div>}
                       {isExperienceBooking && <div>
                         <span>Payment prompt · pickup</span>
                         <strong>
@@ -1024,6 +1080,13 @@ export default function Admin() {
 
                     <form className="booking-workflow-form" onSubmit={(event) => updateBookingWorkflow(event, booking)}>
                       {booking.status === "pending_review" && <>
+                        <div className="booking-meeting-point">
+                          <label htmlFor={`approval-${booking.id}-meeting`}>Meeting Point / Check-in Note</label>
+                          <input id={`approval-${booking.id}-meeting`} className="field" maxLength={500}
+                            placeholder="Confirmed address, entrance or check-in instructions"
+                            value={approvalForm.meetingPointNote || ""}
+                            onChange={(event) => changeBookingApproval(booking.id, "meetingPointNote", event.target.value)} />
+                        </div>
                         <div className="booking-approval-payment">
                           <label htmlFor={`approval-${booking.id}-amount`}>Funds received now (KES)</label>
                           <input id={`approval-${booking.id}-amount`} type="number" min="1" max={remainingKes} step="1" className="field"
@@ -1040,7 +1103,7 @@ export default function Admin() {
                             disabled={bookingActionPending !== ""}
                             onClick={() => saveBookingWorkflow(booking, "approved")}>
                             <BadgeCheck size={17} aria-hidden="true" />
-                            {paymentBusy ? "Saving…" : "Approve booking"}
+                            {paymentBusy ? "Saving…" : "Approve & Count Funds"}
                           </button>
                           <button type="button" className="booking-decision-button booking-reject"
                             disabled={bookingActionPending !== ""}

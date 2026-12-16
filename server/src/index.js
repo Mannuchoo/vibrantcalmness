@@ -77,6 +77,7 @@ app.use("/api/payments", paymentsRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/admin", adminRouter);
 app.use("/api/properties", propertiesRouter);
+app.use("/api/stays", propertiesRouter);
 app.use("/api/experiences", experiencesRouter);
 app.use("/api/destinations", destinationsRouter);
 app.use("/api/tours", toursRouter);

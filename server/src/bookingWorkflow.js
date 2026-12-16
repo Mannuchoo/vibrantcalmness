@@ -26,14 +26,17 @@ function bookingDetailQuery() {
       COALESCE((
         SELECT json_agg(
           to_jsonb(bi) || jsonb_build_object(
-            'item_name', COALESCE(h.name, t.name),
-            'item_location', COALESCE(h.location, t.location)
+            'item_name', COALESCE(h.name, t.name, e.title, pp.title),
+            'item_location', COALESCE(h.location, t.location, d.name)
           )
           ORDER BY bi.date_from, bi.created_at
         )
         FROM booking_items bi
         LEFT JOIN properties h ON bi.item_type = 'property' AND h.id = bi.item_id
         LEFT JOIN tours t ON bi.item_type = 'tour' AND t.id = bi.item_id
+        LEFT JOIN experiences e ON bi.item_type = 'experience' AND e.id::text = bi.item_id
+        LEFT JOIN destinations d ON d.slug = e.destination_slug
+        LEFT JOIN photography_packages pp ON bi.item_type = 'photography' AND pp.id::text = bi.item_id
         WHERE bi.booking_id = b.id
       ), '[]'::json) AS items,
       COALESCE((
@@ -118,6 +121,7 @@ export async function updateBookingWorkflow({
   checkOutTime,
   adminId,
   approvalPayment,
+  meetingPointNote,
 }) {
   const client = await pool.connect();
   try {
@@ -311,15 +315,22 @@ export async function updateBookingWorkflow({
 
     await client.query(
       `UPDATE bookings SET status = $1, status_updated_at = now(),
+         admin_status = CASE
+           WHEN $1 = 'approved' THEN 'approved'
+           WHEN $1 IN ('unavailable', 'cancelled') THEN 'rejected'
+           ELSE admin_status
+         END,
+         meeting_point_note = CASE WHEN $6::boolean THEN $7 ELSE meeting_point_note END,
          amount_paid_kes = CASE WHEN $1 = 'approved' AND $5 > 0 THEN amount_paid_kes + $5 ELSE amount_paid_kes END,
-         funds_counted = CASE WHEN $1 = 'approved' AND $5 > 0 THEN TRUE ELSE funds_counted END,
+         funds_counted = CASE WHEN $1 = 'approved' THEN TRUE ELSE funds_counted END,
          approved_at = CASE WHEN $1 = 'approved' THEN COALESCE(approved_at, now()) ELSE approved_at END,
          approved_by = CASE WHEN $1 = 'approved' AND $5 > 0 THEN $2 ELSE approved_by END,
          confirmed_at = CASE WHEN $1 = ANY($4::text[]) OR $1 = 'approved' THEN COALESCE(confirmed_at, now()) ELSE confirmed_at END,
          scheduled_at = CASE WHEN $1 = 'scheduled' THEN COALESCE(scheduled_at, now()) ELSE scheduled_at END,
          confirmation_admin_id = CASE WHEN $1 = ANY($4::text[]) OR ($1 = 'approved' AND $5 > 0) THEN $2 ELSE confirmation_admin_id END
        WHERE id = $3`,
-      [status, adminId, bookingId, activeStatuses, approvalPayment?.amountKes || 0]
+      [status, adminId, bookingId, activeStatuses, approvalPayment?.amountKes || 0,
+        meetingPointNote !== undefined, meetingPointNote?.trim() || null]
     );
 
     let emailDetails;
@@ -346,6 +357,7 @@ export async function updateBookingWorkflow({
           `SELECT b.id AS booking_id, b.name AS guest_name, b.email, b.total_kes, b.amount_paid_kes,
                   b.check_in::text, b.check_out::text, b.check_in_time::text, b.check_out_time::text,
                   b.item_type, b.add_photoshoot, b.photoshoot_fee_kes, b.photoshoot_slot,
+                  b.meeting_point_note,
                   b.photography_location, b.photography_unit_size,
                   p.name AS property_name, p.location, p.house_number, p.wifi_password,
                   p.cleaner_contact, p.chef_contact, p.chef_extra_cost_note

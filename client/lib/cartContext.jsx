@@ -61,6 +61,8 @@ export function CartProvider({ children }) {
 
   // --- cart mutations -------------------------------------------------------
   const addToCart = (item) => {
+    setLockStatus("idle");
+    setLockExpiry(null);
     setItems((prev) => {
       const exists = prev.find(
         (x) =>
@@ -74,10 +76,17 @@ export function CartProvider({ children }) {
     });
   };
 
-  const removeFromCart = (uid) => setItems((prev) => prev.filter((x) => x.uid !== uid));
-  const updateGuests = (uid, guests) =>
+  const removeFromCart = (uid) => {
+    setLockStatus("idle");
+    setLockExpiry(null);
+    setItems((prev) => prev.filter((x) => x.uid !== uid));
+  };
+  const updateGuests = (uid, guests) => {
+    setLockStatus("idle");
+    setLockExpiry(null);
     setItems((prev) => prev.map((x) => (x.uid === uid ? { ...x, guests } : x)));
-    const clearCart = () => {
+  };
+  const clearCart = () => {
     setItems([]);
     setLockStatus("idle");
     setLockExpiry(null);
@@ -166,6 +175,7 @@ export function CartProvider({ children }) {
           dateFrom: i.dateFrom,
           dateTo: i.dateTo,
           guests: i.guests,
+          timeSlot: i.timeSlot,
         })),
       });
       setCheckoutState("done");
@@ -184,8 +194,10 @@ export function CartProvider({ children }) {
   // --- derived values -------------------------------------------------------
   const subtotal = items.reduce((sum, i) => {
     if (i.itemType === "property") return sum + i.price * i.nights;
+    if (i.itemType === "photography") return sum + i.price;
     return sum + i.price * i.guests;
   }, 0);
+  const amountDue = subtotal <= 500 ? subtotal : Math.ceil(subtotal / 2);
   const itemCount = items.length;
   const remainingSeconds = lockExpiry
     ? Math.max(0, Math.floor((new Date(lockExpiry) - Date.now()) / 1000))
@@ -212,6 +224,8 @@ export function CartProvider({ children }) {
     checkout,
     checkoutState,
     subtotal,
+    paymentOption: subtotal <= 500 ? "full" : "deposit",
+    amountDue,
     itemCount,
   };
 

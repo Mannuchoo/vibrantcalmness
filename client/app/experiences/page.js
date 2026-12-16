@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, Clock3, Compass, MapPin, Users } from "lucide-react";
 import { api, currency } from "../../lib/api.js";
 import { DESTINATIONS } from "../../lib/destinations.js";
+import VibeFilters from "../../components/VibeFilters.jsx";
 
 export default function ExperiencesPage() {
   return (
@@ -20,6 +21,7 @@ function ExperiencesContent() {
   const searchParams = useSearchParams();
   const destination = searchParams.get("destination") || "";
   const category = searchParams.get("category") || "";
+  const vibe = searchParams.get("vibe") || "";
   const [experiences, setExperiences] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -29,7 +31,7 @@ function ExperiencesContent() {
     let active = true;
     setLoading(true);
     setError("");
-    api.getExperiences({ destination, category })
+    api.getExperiences({ destination, category, vibe })
       .then((items) => {
         if (!active) return;
         setExperiences(items);
@@ -42,14 +44,16 @@ function ExperiencesContent() {
         if (active) setLoading(false);
       });
     return () => { active = false; };
-  }, [destination, category]);
+  }, [destination, category, vibe]);
 
-  const updateFilters = (next) => {
+  const updateFilters = (next, nextVibe = vibe) => {
     const params = new URLSearchParams(searchParams.toString());
     if (next.destination) params.set("destination", next.destination);
     else params.delete("destination");
     if (next.category) params.set("category", next.category);
     else params.delete("category");
+    if (nextVibe) params.set("vibe", nextVibe);
+    else params.delete("vibe");
     const query = params.toString();
     router.push(query ? `/experiences?${query}` : "/experiences");
   };
@@ -58,6 +62,7 @@ function ExperiencesContent() {
   return (
     <main className="max-w-5" style={{ paddingTop: 52, paddingBottom: 60 }}>
       <h1 className="f-display text-ink" style={{ fontSize: 34, margin: "8px 0 24px" }}>Experiences</h1>
+      <VibeFilters value={vibe} onChange={(value) => updateFilters({ destination, category }, value)} />
 
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginBottom: 24 }}>
         <label className="f-mono text-ink-60" htmlFor="experience-destination" style={{ fontSize: 10, textTransform: "uppercase" }}>Destination</label>
@@ -75,7 +80,7 @@ function ExperiencesContent() {
           {categories.map((item) => <option key={item} value={item}>{item}</option>)}
         </select>
         {(destination || category) && (
-          <button type="button" className="btn-paper f-mono" onClick={() => updateFilters({ destination: "", category: "" })}
+          <button type="button" className="btn-paper f-mono" onClick={() => updateFilters({ destination: "", category: "" }, "")}
             style={{ border: "1px solid var(--ice-2)", borderRadius: 999, padding: "10px 14px", fontSize: 10, textTransform: "uppercase" }}>
             Clear filters
           </button>

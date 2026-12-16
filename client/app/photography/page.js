@@ -16,6 +16,7 @@ import {
 import PhoneField from "../../components/PhoneField.jsx";
 import { api, currency, mediaUrl } from "../../lib/api.js";
 import { DESTINATIONS } from "../../lib/destinations.js";
+import VibeFilters from "../../components/VibeFilters.jsx";
 
 const today = new Date().toISOString().slice(0, 10);
 const VISITOR_ID_KEY = "vibrantcalmness_photography_visitor";
@@ -69,6 +70,7 @@ function requestLocation(setForm, setLocationError) {
 export default function PhotographyPage() {
   const [audience, setAudience] = useState("tourist");
   const [destination, setDestination] = useState("");
+  const [vibe, setVibe] = useState("");
   const [packages, setPackages] = useState([]);
   const [portfolio, setPortfolio] = useState([]);
   const [visitorId, setVisitorId] = useState("");
@@ -92,6 +94,8 @@ export default function PhotographyPage() {
     if (requestedAudience === "tourist" || requestedAudience === "host") {
       setAudience(requestedAudience);
     }
+    setDestination(new URLSearchParams(window.location.search).get("destination") || "");
+    setVibe(new URLSearchParams(window.location.search).get("vibe") || "");
   }, []);
 
   useEffect(() => {
@@ -156,7 +160,7 @@ export default function PhotographyPage() {
     let active = true;
     setLoading(true);
     setLoadError("");
-    api.getPhotographyPackages(audience, audience === "tourist" ? destination : "")
+    api.getPhotographyPackages(audience, audience === "tourist" ? destination : "", audience === "tourist" ? vibe : "")
       .then((results) => {
         if (active) setPackages(results);
       })
@@ -167,7 +171,7 @@ export default function PhotographyPage() {
         if (active) setLoading(false);
       });
     return () => { active = false; };
-  }, [audience, destination]);
+  }, [audience, destination, vibe]);
 
   useEffect(() => {
     try {
@@ -209,6 +213,7 @@ export default function PhotographyPage() {
     setAudience(nextAudience);
     setViewingPackage(null);
     setDestination("");
+    setVibe("");
     setPackages([]);
     setSelectedPackage(null);
     setForm(emptyForm);
@@ -338,15 +343,18 @@ export default function PhotographyPage() {
 
       <section className="photography-content">
         {audience === "tourist" && (
-          <div className="photography-filter">
-            <label htmlFor="photo-destination">Choose a destination</label>
-            <select id="photo-destination" className="photo-field" value={destination}
-              onChange={(event) => setDestination(event.target.value)}>
-              <option value="">All coastal destinations</option>
-              {DESTINATIONS.filter((item) => ["diani", "shanzu", "watamu"].includes(item.slug))
-                .map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
-            </select>
-          </div>
+          <>
+            <div className="photography-filter">
+              <label htmlFor="photo-destination">Choose a destination</label>
+              <select id="photo-destination" className="photo-field" value={destination}
+                onChange={(event) => setDestination(event.target.value)}>
+                <option value="">All coastal destinations</option>
+                {DESTINATIONS.filter((item) => ["diani", "shanzu", "watamu"].includes(item.slug))
+                  .map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
+              </select>
+            </div>
+            <VibeFilters value={vibe} onChange={setVibe} />
+          </>
         )}
 
         {audience === "host" ? (

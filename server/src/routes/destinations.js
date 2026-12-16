@@ -42,6 +42,9 @@ destinationsRouter.get("/", async (req, res) => {
 
 destinationsRouter.get("/:slug", async (req, res) => {
   try {
+    const vibe = typeof req.query.vibe === "string" && req.query.vibe.trim()
+      ? req.query.vibe.trim()
+      : null;
     const destinationResult = await query(
       `SELECT d.*,
          (SELECT count(*)::int FROM properties p
@@ -73,7 +76,23 @@ destinationsRouter.get("/:slug", async (req, res) => {
       return res.status(404).json({ error: "Destination not found." });
     }
 
-    const [staysResult, activitiesResult, experiencesResult] = await Promise.all([
+    const destinationParams = [req.params.slug];
+    let stayVibeFilter = "";
+    if (vibe) {
+      destinationParams.push(vibe);
+      stayVibeFilter = ` AND p.vibe_tags @> ARRAY[$${destinationParams.length}]::text[]`;
+    }
+    const experienceParams = [req.params.slug];
+    const photographyParams = [req.params.slug];
+    let experienceVibeFilter = "";
+    let photographyVibeFilter = "";
+    if (vibe) {
+      experienceParams.push(vibe);
+      experienceVibeFilter = ` AND e.vibe_tags @> ARRAY[$${experienceParams.length}]::text[]`;
+      photographyParams.push(vibe);
+      photographyVibeFilter = ` AND pp.vibe_tags @> ARRAY[$${photographyParams.length}]::text[]`;
+    }
+    const [staysResult, activitiesResult, experiencesResult, photographyResult] = await Promise.all([
       query(
         `SELECT p.*,
            COALESCE((
@@ -83,9 +102,9 @@ destinationsRouter.get("/:slug", async (req, res) => {
              WHERE m.item_type = 'property' AND m.item_id = p.id::text
            ), '[]'::json) AS photos
          FROM properties p
-         WHERE ${destinationMatchSql("p", "$1")}
+         WHERE ${destinationMatchSql("p", "$1")}${stayVibeFilter}
          ORDER BY p.location, p.name`,
-        [req.params.slug]
+        destinationParams
       ),
       query(
         `SELECT t.*,
@@ -103,9 +122,16 @@ destinationsRouter.get("/:slug", async (req, res) => {
       query(
         `SELECT e.*
          FROM experiences e
-         WHERE e.destination_slug = $1 AND e.is_active = TRUE
+         WHERE e.destination_slug = $1 AND e.is_active = TRUE${experienceVibeFilter}
          ORDER BY e.category, e.title`,
-        [req.params.slug]
+        experienceParams
+      ),
+      query(
+        `SELECT pp.*
+         FROM photography_packages pp
+         WHERE pp.destination_slug = $1 AND pp.is_active = TRUE AND pp.audience = 'tourist'${photographyVibeFilter}
+         ORDER BY pp.price_kes, pp.title`,
+        photographyParams
       ),
     ]);
 
@@ -114,6 +140,7 @@ destinationsRouter.get("/:slug", async (req, res) => {
       stays: staysResult.rows,
       activities: activitiesResult.rows,
       experiences: experiencesResult.rows,
+      photography: photographyResult.rows,
     });
   } catch (error) {
     console.error("[destination]", error);

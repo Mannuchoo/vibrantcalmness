@@ -7,6 +7,7 @@ import { MapPin } from "lucide-react";
 import Badge from "../../components/Badge.jsx";
 import { api, currency } from "../../lib/api.js";
 import { DESTINATIONS } from "../../lib/destinations.js";
+import VibeFilters from "../../components/VibeFilters.jsx";
 
 const LOCS = ["all", "Shanzu", "Watamu", "Diani", "Mombasa", "Naivasha"];
 const STAY_PHOTOS = [
@@ -28,6 +29,7 @@ function StaysContent() {
   const searchParams = useSearchParams();
   const locFilter = searchParams.get("location") || "all";
   const destinationFilter = searchParams.get("destination") || "";
+  const vibe = searchParams.get("vibe") || "";
   const [properties, setProperties] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -35,13 +37,26 @@ function StaysContent() {
   useEffect(() => {
     setLoading(true);
     setError(null);
-    api.getProperties(locFilter, destinationFilter)
+    api.getProperties(locFilter, destinationFilter, vibe)
       .then(setProperties)
       .catch(() => setError("Couldn't load listings. Is the API running?"))
       .finally(() => setLoading(false));
-  }, [locFilter, destinationFilter]);
+  }, [locFilter, destinationFilter, vibe]);
 
-  const setLoc = (l) => router.push(l === "all" ? "/stays" : `/stays?location=${encodeURIComponent(l)}`);
+  const setLoc = (location) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (location === "all") params.delete("location");
+    else params.set("location", location);
+    const query = params.toString();
+    router.push(query ? `/stays?${query}` : "/stays");
+  };
+  const setVibeFilter = (value) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (value) params.set("vibe", value);
+    else params.delete("vibe");
+    const query = params.toString();
+    router.push(query ? `/stays?${query}` : "/stays");
+  };
   const clearDestination = () => {
     const params = new URLSearchParams(searchParams.toString());
     params.delete("destination");
@@ -66,6 +81,7 @@ function StaysContent() {
           </button>
         </div>
       )}
+      <VibeFilters value={vibe} onChange={setVibeFilter} />
 
       <div style={{ display: "flex", gap: 8, marginBottom: 32, flexWrap: "wrap" }}>
         {LOCS.map((l) => (
@@ -103,6 +119,11 @@ function StaysContent() {
                 <span className="f-mono text-gold" style={{ fontSize: 12 }}>{currency(p.price)}/night</span>
               </div>
               <h3 className="f-display text-ink" style={{ fontSize: 18, marginTop: 12 }}>{p.name}</h3>
+              <Link href={`/listing?type=property&id=${encodeURIComponent(p.id)}`}
+                className="f-mono text-ocean"
+                style={{ display: "inline-flex", marginTop: 4, fontSize: 10, textDecoration: "none", textTransform: "uppercase" }}>
+                View stay &amp; pair experiences
+              </Link>
               <p className="f-mono text-ocean" style={{ fontSize: 12, textTransform: "uppercase", marginTop: 4, display: "flex", alignItems: "center", gap: 4 }}><MapPin size={12} /> {p.location}</p>
               <p className="text-ink-70" style={{ fontSize: 14, marginTop: 8 }}>{p.blurb}</p>
             </div>

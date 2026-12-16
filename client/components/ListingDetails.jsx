@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, BedDouble, Clock3, Compass, Image as ImageIcon, MapPin, Send, Star, Users, X } from "lucide-react";
 import { api, currency, mediaUrl } from "../lib/api.js";
 import { destinationSlugForLocation } from "../lib/destinations.js";
+import { useCart } from "../lib/cartContext.jsx";
 
 function ReviewStars({ rating, onChange }) {
   const stars = Array.from({ length: 5 }, (_, index) => index + 1);
@@ -28,6 +29,7 @@ function ReviewStars({ rating, onChange }) {
 }
 
 export default function ListingDetails({ itemType, itemId }) {
+  const { items: cartItems, addToCart, removeFromCart } = useCart();
   const [item, setItem] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -45,6 +47,12 @@ export default function ListingDetails({ itemType, itemId }) {
   const [reviewNotice, setReviewNotice] = useState("");
   const [pairedExperiences, setPairedExperiences] = useState([]);
   const [pairedExperiencesError, setPairedExperiencesError] = useState("");
+  const [pairedDate, setPairedDate] = useState(() => {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    return new Date(tomorrow.getTime() - tomorrow.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  });
+  const [pairedSlots, setPairedSlots] = useState({});
 
   useEffect(() => {
     let active = true;
@@ -87,9 +95,15 @@ export default function ListingDetails({ itemType, itemId }) {
     let active = true;
     setPairedExperiences([]);
     setPairedExperiencesError("");
-    api.getExperiences({ destination })
+    api.getPairedExperiences(item.id)
       .then((items) => {
-        if (active) setPairedExperiences(items.slice(0, 3));
+        if (active) {
+          setPairedExperiences(items.slice(0, 2));
+          setPairedSlots(Object.fromEntries(items.slice(0, 2).map((activity) => [
+            `${activity.item_type}:${activity.id}`,
+            activity.time_slots?.[0] || "",
+          ])));
+        }
       })
       .catch(() => {
         if (active) setPairedExperiencesError("Related local experiences could not be loaded.");
@@ -272,25 +286,72 @@ export default function ListingDetails({ itemType, itemId }) {
             </div>
 
             {isProperty && (pairedExperiences.length > 0 || pairedExperiencesError) && (
-              <section className="listing-reviews" aria-labelledby="paired-experiences-title">
+              <section className="paired-experiences" aria-labelledby="paired-experiences-title">
                 <div className="listing-reviews-heading">
                   <div>
-                    <h2 id="paired-experiences-title" className="f-display">Nearby activities</h2>
+                    <h2 id="paired-experiences-title" className="f-display">Pair Your Stay With a Local Experience</h2>
                   </div>
                 </div>
                 {pairedExperiencesError && <p className="listing-review-error" role="status">{pairedExperiencesError}</p>}
-                <div className="grid grid-3">
-                  {pairedExperiences.map((experience) => (
-                    <Link key={experience.slug} href={`/experience?slug=${encodeURIComponent(experience.slug)}`}
-                      className="card" style={{ display: "grid", gap: 8, padding: 16, textDecoration: "none" }}>
-                      <span className="pill pill-royal" style={{ justifySelf: "start" }}>{experience.category}</span>
-                      <strong className="f-display text-ink" style={{ fontSize: 17 }}>{experience.title}</strong>
-                      <span className="f-mono text-ocean" style={{ fontSize: 10 }}>
-                        {currency(experience.price_per_person_kes)} / person · {experience.duration_hours} hours
-                      </span>
-                    </Link>
-                  ))}
+                <div className="paired-experiences-date">
+                  <label htmlFor="paired-experience-date">Choose an experience date</label>
+                  <input id="paired-experience-date" type="date" min={new Date().toISOString().slice(0, 10)}
+                    value={pairedDate} onChange={(event) => setPairedDate(event.target.value)} />
                 </div>
+                <div className="grid grid-3">
+                  {pairedExperiences.map((experience) => {
+                    const cartType = experience.item_type;
+                    const cartItem = cartItems.find((cartEntry) =>
+                      cartEntry.itemType === cartType && String(cartEntry.itemId) === String(experience.id) &&
+                      cartEntry.dateFrom === pairedDate
+                    );
+                    const price = Number(experience.price_kes);
+                    return (
+                      <article key={`${cartType}:${experience.id}`} className="card paired-experience-card">
+                        <span className="pill pill-royal">{experience.label}</span>
+                        <h3 className="f-display">{experience.title}</h3>
+                        <p>{experience.summary}</p>
+                        <strong className="f-mono">{currency(price)}{cartType === "experience" ? " / person" : " / session"}</strong>
+                        <label htmlFor={`paired-slot-${cartType}-${experience.id}`}>Preferred time</label>
+                        <select id={`paired-slot-${cartType}-${experience.id}`} className="field"
+                          value={pairedSlots[`${cartType}:${experience.id}`] || ""}
+                          onChange={(event) => setPairedSlots((current) => ({
+                            ...current, [`${cartType}:${experience.id}`]: event.target.value,
+                          }))}>
+                          {(experience.time_slots || []).map((slot) => <option key={slot} value={slot}>{slot}</option>)}
+                        </select>
+                        <button type="button" className={`paired-experience-action${cartItem ? " added" : ""}`}
+                          disabled={!pairedDate || !pairedSlots[`${cartType}:${experience.id}`]}
+                          onClick={() => {
+                            if (cartItem) {
+                              removeFromCart(cartItem.uid);
+                              return;
+                            }
+                            const nextDate = new Date(`${pairedDate}T00:00:00`);
+                            nextDate.setDate(nextDate.getDate() + 1);
+                            const dateTo = new Date(nextDate.getTime() - nextDate.getTimezoneOffset() * 60000)
+                              .toISOString().slice(0, 10);
+                            addToCart({
+                              itemType: cartType,
+                              itemId: String(experience.id),
+                              name: experience.title,
+                              location: item.location,
+                              type: experience.label,
+                              price,
+                              dateFrom: pairedDate,
+                              dateTo,
+                              guests: 1,
+                              nights: 0,
+                              timeSlot: pairedSlots[`${cartType}:${experience.id}`],
+                            });
+                          }}>
+                          {cartItem ? "Added to Trip · Remove" : "Add to Trip"}
+                        </button>
+                      </article>
+                    );
+                  })}
+                </div>
+                <p className="paired-experiences-note">Your trip total updates in the cart. Amounts up to KES 500 are due in full; larger totals use a 50% deposit.</p>
               </section>
             )}
 

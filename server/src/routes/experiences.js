@@ -21,6 +21,10 @@ experiencesRouter.get("/", async (req, res) => {
       params.push(req.query.category.trim());
       conditions.push(`e.category = $${params.length}`);
     }
+    if (typeof req.query.vibe === "string" && req.query.vibe.trim()) {
+      params.push(req.query.vibe.trim());
+      conditions.push(`e.vibe_tags @> ARRAY[$${params.length}]::text[]`);
+    }
 
     const result = await query(
       `SELECT e.*,

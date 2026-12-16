@@ -64,16 +64,18 @@ export const api = {
     request("/auth/admin/login", { method: "POST", body: JSON.stringify({ email, password }) }),
 
   // --- existing / properties ---
-  getProperties: (location, destination) =>
-    request(`/properties${qs({ location: location && location !== "all" ? location : null, destination })}`, { cache: "no-store" }),
+  getProperties: (location, destination, vibe) =>
+    request(`/properties${qs({ location: location && location !== "all" ? location : null, destination, vibe })}`, { cache: "no-store" }),
   getProperty: (id) => request(`/properties/${encodeURIComponent(id)}`, { cache: "no-store" }),
+  getPairedExperiences: (id) =>
+    request(`/properties/${encodeURIComponent(id)}/paired-experiences`, { cache: "no-store" }),
   getDestinations: () => request("/destinations", { cache: "no-store" }),
-  getDestination: (slug) => request(`/destinations/${encodeURIComponent(slug)}`, { cache: "no-store" }),
+  getDestination: (slug, vibe) => request(`/destinations/${encodeURIComponent(slug)}${qs({ vibe })}`, { cache: "no-store" }),
   getExperiences: (filters = {}) => request(`/experiences${qs(filters)}`, { cache: "no-store" }),
   getExperience: (slug, date) =>
     request(`/experiences/${encodeURIComponent(slug)}${qs({ date })}`, { cache: "no-store" }),
-  getPhotographyPackages: (audience, destination) =>
-    request(`/photography${qs({ audience, destination })}`, { cache: "no-store" }),
+  getPhotographyPackages: (audience, destination, vibe) =>
+    request(`/photography${qs({ audience, destination, vibe })}`, { cache: "no-store" }),
   getPhotographyPortfolio: (visitorId) =>
     request(`/photography/portfolio${qs({ visitorId })}`, { cache: "no-store" }),
   viewPhotographyPhoto: (photoId, visitorId) =>

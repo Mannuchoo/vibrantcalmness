@@ -989,3 +989,46 @@ html[data-theme="dark"] .admin-shell .status-cancelled{ background:#3a1c2a; colo
   .admin-heading-actions{ align-items:flex-end; flex-direction:column; gap:7px; }
   .admin-theme-toggle{ width:40px; height:40px; }
 }
+.vibe-filter-row,.booking-filter-row{ display:flex; flex-wrap:nowrap; gap:9px; overflow-x:auto; padding:4px 1px 12px; margin:0 0 22px; scrollbar-width:thin; }
+.vibe-filter-pill,.booking-filter-pill{ flex:0 0 auto; min-height:38px; padding:9px 15px; border:1px solid #263b55; border-radius:999px; background:#10233f; color:#dce8f8; font:10px 'Space Mono',monospace; cursor:pointer; transition:background .16s ease,border-color .16s ease,transform .16s ease; }
+.vibe-filter-pill:hover,.booking-filter-pill:hover{ transform:translateY(-1px); border-color:#38bdf8; }
+.vibe-filter-pill.active,.booking-filter-pill.active{ border-color:#38bdf8; background:#075985; color:#fff; }
+.destination-mini-card{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:11px 12px; color:inherit; text-decoration:none; }
+.destination-mini-card>span{ display:grid; gap:4px; }
+.destination-mini-card strong{ color:var(--ink); font-size:13px; }
+.destination-mini-card>span>span{ color:var(--ink-60); font:10px 'Space Mono',monospace; }
+.paired-experiences{ display:grid; gap:18px; margin-top:18px; padding:24px; border:1px solid #263b55; border-radius:16px; background:#0f1d30; color:#dce8f8; }
+.paired-experiences .listing-reviews-heading h2{ color:#f3f7ff; }
+.paired-experiences-date{ display:flex; flex-wrap:wrap; align-items:center; gap:10px; color:#dce8f8; font-size:12px; }
+.paired-experiences-date input{ min-height:40px; padding:8px 11px; border:1px solid #38506c; border-radius:8px; background:#132238; color:#f3f7ff; font:inherit; }
+.paired-experience-card{ display:grid; align-content:start; gap:10px; padding:16px; border-color:#263b55; background:#132238; color:#dce8f8; }
+.paired-experience-card h3{ margin:0; color:#f3f7ff; font-size:18px; }
+.paired-experience-card p{ margin:0; color:#b6c6dc; font-size:12px; line-height:1.55; }
+.paired-experience-card strong{ color:#7dd3fc; font-size:11px; }
+.paired-experience-card label{ color:#b6c6dc; font-size:11px; }
+.paired-experience-card .field{ margin:0; border-color:#38506c; background:#0f1d30; color:#f3f7ff; }
+.paired-experience-action{ min-height:42px; padding:10px 12px; border:1px solid #0284c7; border-radius:999px; background:#0369a1; color:#fff; font:10px 'Space Mono',monospace; text-transform:uppercase; cursor:pointer; }
+.paired-experience-action.added{ border-color:#047857; background:#065f46; }
+.paired-experience-action:disabled{ opacity:.55; cursor:not-allowed; }
+.paired-experiences-note{ margin:0; color:#aabbd1; font-size:11px; line-height:1.5; }
+.cart-payment-rule{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 16px; padding:12px; border:1px solid var(--ice-2); border-radius:10px; background:var(--paper); color:var(--ink-70); font-size:12px; }
+.cart-payment-rule strong{ color:var(--ocean); font:700 13px 'Space Mono',monospace; }
+.booking-kpi-strip{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:16px 0; }
+.booking-kpi-strip>div{ min-width:0; display:grid; gap:7px; padding:14px; border:1px solid #263b55; border-radius:12px; background:#0f1d30; }
+.booking-kpi-strip span{ color:#aabbd1; font-size:10px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; }
+.booking-kpi-strip strong{ color:#f3f7ff; font:700 20px 'Space Mono',monospace; overflow-wrap:anywhere; }
+.booking-status-badges{ display:flex; flex-wrap:wrap; justify-content:flex-end; gap:7px; }
+.booking-status-badges .booking-status{ text-transform:none; }
+.booking-camera-badge{ display:inline-flex; align-items:center; gap:5px; padding:6px 9px; border-radius:999px; background:#172554; color:#bfdbfe; font-size:10px; font-weight:700; }
+.booking-meeting-point{ display:grid; gap:6px; max-width:560px; }
+.booking-meeting-point label{ color:#52647c; font-size:12px; font-weight:700; }
+.booking-filter-row{ margin:4px 0 18px; }
+html[data-theme="dark"] .cart-payment-rule{ border-color:#263b55; background:#0f1d30; color:#c2d0e2; }
+html[data-theme="dark"] .cart-payment-rule strong{ color:#7dd3fc; }
+html[data-theme="dark"] .admin-shell .booking-kpi-strip>div{ border-color:#263b55; background:#0f1d30; }
+html[data-theme="dark"] .admin-shell .booking-meeting-point label{ color:#b6c6dc; }
+html[data-theme="dark"] .admin-shell .booking-camera-badge{ background:#172554; color:#bfdbfe; }
+@media(max-width:700px){
+  .booking-kpi-strip{ grid-template-columns:minmax(0,1fr); }
+  .booking-status-badges{ justify-content:flex-start; margin-left:50px; }
+}

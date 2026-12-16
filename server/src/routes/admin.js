@@ -117,12 +117,14 @@ async function sendBookingApprovalEmail(emailDetails) {
         "Your booking has been approved.",
         "Booking success status: approved",
         `Booking reference: ${booking.booking_id}.`,
+        `Confirmed meeting point: ${booking.meeting_point_note || experience?.meeting_point || photography?.shoot_location || "To be confirmed with your host."}`,
         `Funds received now: KES ${Number(amountReceivedKes).toLocaleString()}.`,
         `Booking total: KES ${Number(booking.total_kes).toLocaleString()}.`,
         ...detailLines,
         "",
         '“Gratitude is not only the greatest of virtues, but the parent of all the others.” — Cicero',
         "",
+        "For assistance, contact +254748022271.",
         "We look forward to welcoming you.",
         "Vibrantcalmness",
       ].join("\n"),
@@ -340,23 +342,31 @@ adminRouter.patch("/properties/:id", requireVerifiedAdmin, async (req, res) => {
 });
 
 adminRouter.get("/bookings", async (req, res) => {
+  const filter = typeof req.query.filter === "string" ? req.query.filter : "all";
+  if (!["pending", "approved", "photoshoot", "all"].includes(filter)) {
+    return res.status(400).json({ error: "Choose pending, approved, photoshoot or all." });
+  }
   try {
-    const result = await query(
-      `SELECT b.*, p.name AS property_name, p.location,
+    const [result, summaryResult] = await Promise.all([
+      query(
+        `SELECT b.*, p.name AS property_name, p.location,
         e.title AS experience_title,
         pp.title AS photography_package_title,
         ca.name AS confirmation_admin_name,
         COALESCE((
           SELECT json_agg(
             to_jsonb(bi) || jsonb_build_object(
-              'item_name', COALESCE(h.name, t.name),
-              'item_location', COALESCE(h.location, t.location)
+              'item_name', COALESCE(h.name, t.name, e.title, pp.title),
+              'item_location', COALESCE(h.location, t.location, d.name)
             )
             ORDER BY bi.date_from, bi.created_at
           )
           FROM booking_items bi
           LEFT JOIN properties h ON bi.item_type = 'property' AND h.id = bi.item_id
           LEFT JOIN tours t ON bi.item_type = 'tour' AND t.id = bi.item_id
+          LEFT JOIN experiences e ON bi.item_type = 'experience' AND e.id::text = bi.item_id
+          LEFT JOIN destinations d ON d.slug = e.destination_slug
+          LEFT JOIN photography_packages pp ON bi.item_type = 'photography' AND pp.id::text = bi.item_id
           WHERE bi.booking_id = b.id
         ), '[]'::json) AS items,
         COALESCE((
@@ -375,9 +385,36 @@ adminRouter.get("/bookings", async (req, res) => {
        LEFT JOIN experiences e ON e.id = b.experience_id
        LEFT JOIN photography_packages pp ON pp.id = b.photography_package_id
        LEFT JOIN admins ca ON ca.id = b.confirmation_admin_id
-       ORDER BY b.created_at DESC LIMIT 200`
-    );
-    return res.json(result.rows);
+       WHERE $1 = 'all'
+          OR ($1 = 'pending' AND b.admin_status = 'pending')
+          OR ($1 = 'approved' AND b.admin_status = 'approved')
+          OR ($1 = 'photoshoot' AND (
+            b.add_photoshoot = TRUE OR b.item_type = 'photography'
+            OR b.photography_package_id IS NOT NULL OR EXISTS (
+              SELECT 1 FROM booking_items bi
+              WHERE bi.booking_id = b.id AND bi.item_type = 'photography'
+            )
+          ))
+         ORDER BY b.created_at DESC LIMIT 200`,
+        [filter]
+      ),
+      query(
+        `SELECT
+           count(*) FILTER (WHERE admin_status = 'pending')::int AS pending_count,
+           count(*) FILTER (WHERE admin_status = 'approved')::int AS approved_count,
+           count(*) FILTER (
+             WHERE add_photoshoot = TRUE OR item_type = 'photography'
+               OR photography_package_id IS NOT NULL OR EXISTS (
+                 SELECT 1 FROM booking_items bi
+                 WHERE bi.booking_id = bookings.id AND bi.item_type = 'photography'
+               )
+           )::int AS photoshoot_count,
+           COALESCE(sum(amount_paid_kes) FILTER (WHERE funds_counted = TRUE), 0)::numeric
+             AS counted_funds_kes
+         FROM bookings`
+      ),
+    ]);
+    return res.json({ bookings: result.rows, summary: summaryResult.rows[0] });
   } catch (error) {
     console.error("[admin bookings]", error);
     return res.status(500).json({ error: "Could not load bookings." });
@@ -385,7 +422,7 @@ adminRouter.get("/bookings", async (req, res) => {
 });
 
 adminRouter.patch("/bookings/:id/approve", requireVerifiedAdmin, async (req, res) => {
-  const { amountKes, method, reference, notes, items, checkIn, checkOut, checkInTime, checkOutTime } = req.body || {};
+  const { amountKes, method, reference, notes, items, checkIn, checkOut, checkInTime, checkOutTime, meeting_point_note } = req.body || {};
   const validTime = (value) => value === undefined || value === null || value === "" ||
     (typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(value));
 
@@ -405,6 +442,10 @@ adminRouter.patch("/bookings/:id/approve", requireVerifiedAdmin, async (req, res
         (!checkInTime || !checkOutTime || checkOutTime <= checkInTime))) {
     return res.status(400).json({ error: "Provide both check-in and check-out times, or neither." });
   }
+  if (meeting_point_note !== undefined &&
+      (typeof meeting_point_note !== "string" || meeting_point_note.trim().length > 500)) {
+    return res.status(400).json({ error: "Meeting point note must be 500 characters or fewer." });
+  }
 
   let approval;
   try {
@@ -418,6 +459,7 @@ adminRouter.patch("/bookings/:id/approve", requireVerifiedAdmin, async (req, res
       checkOutTime,
       adminId: req.admin.id,
       approvalPayment: { amountKes, method, reference, notes },
+      meetingPointNote: meeting_point_note,
     });
   } catch (error) {
     if (error.status) return res.status(error.status).json({ error: error.message });

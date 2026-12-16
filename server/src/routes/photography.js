@@ -33,14 +33,16 @@ photographyRouter.get("/", async (req, res) => {
     return res.status(400).json({ error: "Audience must be tourist or host." });
   }
   const destination = typeof req.query.destination === "string" ? req.query.destination.trim() : "";
+  const vibe = typeof req.query.vibe === "string" ? req.query.vibe.trim() : "";
 
   try {
     const result = await query(
       `SELECT * FROM photography_packages
        WHERE is_active = TRUE AND audience = $1
          AND ($2 = '' OR destination_slug IS NULL OR destination_slug = $2)
+         AND ($3 = '' OR vibe_tags @> ARRAY[$3]::text[])
        ORDER BY price_kes, title`,
-      [audience, destination]
+      [audience, destination, vibe]
     );
     return res.json(result.rows);
   } catch (error) {

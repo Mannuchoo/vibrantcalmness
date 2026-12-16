@@ -15,7 +15,7 @@ export default function Cart() {
   const {
     items, removeFromCart, updateGuests, clearCart,
     lockStatus, remainingSeconds, conflicts,
-    ensureLocked, checkout, checkoutState, subtotal,
+    ensureLocked, checkout, checkoutState, subtotal, paymentOption, amountDue,
   } = useCart();
 
   const [buyer, setBuyer] = useState({ ...EMPTY_BUYER });
@@ -100,13 +100,17 @@ return (
         {/* Left column — items */}
         <div className="grid" style={{ gap: 14 }}>
           {items.map((i) => {
-            const lineTotal = i.itemType === "property" ? i.price * i.nights : i.price * i.guests;
+            const lineTotal = i.itemType === "property"
+              ? i.price * i.nights
+              : i.itemType === "photography" ? i.price : i.price * i.guests;
             return (
               <div key={i.uid || `${i.itemType}-${i.itemId}`} className="card" style={{ padding: 18 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start" }}>
                   <div style={{ flex: 1 }}>
                     <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 6 }}>
                       <span className="pill">{i.type}</span>
+                      {i.itemType === "experience" && <span className="pill">Local experience</span>}
+                      {i.itemType === "photography" && <span className="pill">Photography session</span>}
                       <span className="f-mono text-ocean" style={{ fontSize: 10, textTransform: "uppercase", display: "flex", alignItems: "center", gap: 3 }}>
                         <MapPin size={11} /> {i.location}
                       </span>
@@ -115,6 +119,7 @@ return (
                     <p className="f-mono text-ink-60" style={{ fontSize: 11, marginTop: 6, display: "flex", alignItems: "center", gap: 4 }}>
                       <CalendarRange size={12} /> {i.dateFrom} → {i.dateTo}
                       {i.itemType === "property" ? ` · ${i.nights} night${i.nights > 1 ? "s" : ""}` : ""}
+                      {i.timeSlot ? ` · ${i.timeSlot}` : ""}
                     </p>
                   </div>
                   <div style={{ textAlign: "right" }}>
@@ -167,6 +172,10 @@ return (
           <div style={{ display: "flex", justifyContent: "space-between", padding: "10px 0 14px" }}>
             <span className="f-display text-ink" style={{ fontSize: 16 }}>You pay</span>
             <span className="f-display text-ink" style={{ fontSize: 17 }}>{currency(subtotal)}</span>
+          </div>
+          <div className="cart-payment-rule">
+            <span>{paymentOption === "full" ? "Full payment amount" : "50% deposit amount"}</span>
+            <strong>{currency(amountDue)}</strong>
           </div>
 
           <div className="grid" style={{ gap: 12 }}>

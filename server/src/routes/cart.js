@@ -88,6 +88,29 @@ cartRouter.post("/checkout", async (req, res) => {
       if (r.rows.length === 0) return res.status(400).json({ error: `Unknown tour ${i.itemId}` });
       priceMap[`tour:${i.itemId}`] = r.rows[0];
     }
+    for (const i of items.filter((x) => x.itemType === "experience")) {
+      const r = await query(
+        "SELECT price_per_person_kes AS price, max_guests, time_slots, NULL::uuid AS vendor_id FROM experiences WHERE id = $1 AND is_active = TRUE",
+        [i.itemId]
+      );
+      if (r.rows.length === 0) return res.status(400).json({ error: `Unknown experience ${i.itemId}` });
+      if (!Number.isInteger(i.guests) || i.guests < 1 || i.guests > r.rows[0].max_guests ||
+          !r.rows[0].time_slots.includes(i.timeSlot)) {
+        return res.status(400).json({ error: "Choose an available time and guest count for each experience." });
+      }
+      priceMap[`experience:${i.itemId}`] = r.rows[0];
+    }
+    for (const i of items.filter((x) => x.itemType === "photography")) {
+      const r = await query(
+        "SELECT price_kes AS price, time_slots, NULL::uuid AS vendor_id FROM photography_packages WHERE id = $1 AND is_active = TRUE",
+        [i.itemId]
+      );
+      if (r.rows.length === 0) return res.status(400).json({ error: `Unknown photography package ${i.itemId}` });
+      if (!r.rows[0].time_slots.includes(i.timeSlot)) {
+        return res.status(400).json({ error: "Choose an available photography time slot." });
+      }
+      priceMap[`photography:${i.itemId}`] = r.rows[0];
+    }
 
     // --- 3. Totals ----------------------------------------------------------
     let grossTotal = 0;
@@ -99,13 +122,17 @@ cartRouter.post("/checkout", async (req, res) => {
         unitPrice = p.price;            // KES per night (whole property)
         nights = daysBetween(i.dateFrom, i.dateTo);
         total = unitPrice * nights;
+      } else if (i.itemType === "photography") {
+        unitPrice = Number(p.price);
+        nights = 0;
+        total = unitPrice;
       } else {
         unitPrice = p.price;            // KES per person
         nights = 0;
         total = unitPrice * (i.guests || 1);
       }
       grossTotal += total;
-      vendorGross[p.vendor_id] = (vendorGross[p.vendor_id] || 0) + total;
+      if (p.vendor_id) vendorGross[p.vendor_id] = (vendorGross[p.vendor_id] || 0) + total;
       return { ...i, unitPrice, total, nights };
     });
 
@@ -137,14 +164,29 @@ cartRouter.post("/checkout", async (req, res) => {
       }
 
       const primary = items.find((i) => i.itemType === "property");
+      const photoItem = items.find((i) => i.itemType === "photography");
+      const paymentOption = grossTotal <= 500 ? "full" : "deposit";
+      const amountDueKes = paymentOption === "full" ? grossTotal : Math.ceil(grossTotal / 2);
       const booking = await client.query(
         `INSERT INTO bookings
-           (property_id, name, email, phone, check_in, check_out, guests, message,
+           (item_type, property_id, photography_package_id, add_photoshoot, photoshoot_slot,
+            photoshoot_fee_kes, scheduled_date, time_slot, payment_option, amount_due_kes,
+            name, email, phone, check_in, check_out, guests, message,
             gross_total, total_kes, commission_total, net_total, currency, session_id, status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9, $10, $11, $12, $13, 'pending_review')
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15,
+                 $16, $17, $18, $18, $19, $20, $21, $22, 'pending_review')
          RETURNING *`,
         [
+          primary ? "cart" : (photoItem ? "photography" : "cart"),
           primary?.itemId ?? null,
+          photoItem?.itemId ?? null,
+          Boolean(photoItem),
+          photoItem?.timeSlot ?? null,
+          photoItem ? priceMap[`photography:${photoItem.itemId}`].price : 0,
+          photoItem?.dateFrom ?? null,
+          photoItem?.timeSlot ?? null,
+          paymentOption,
+          amountDueKes,
           buyer.name.trim(),
           buyer.email?.trim() || null,
           buyerPhone,
@@ -163,9 +205,10 @@ cartRouter.post("/checkout", async (req, res) => {
       for (const li of lineItems) {
         await client.query(
           `INSERT INTO booking_items
-           (booking_id, item_type, item_id, date_from, date_to, guests, unit_price, total_price)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-          [booking.rows[0].id, li.itemType, li.itemId, li.dateFrom, li.dateTo, li.guests || 1, li.unitPrice, li.total]
+           (booking_id, item_type, item_id, date_from, date_to, guests, unit_price, total_price, time_slot)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+          [booking.rows[0].id, li.itemType, li.itemId, li.dateFrom, li.dateTo,
+            li.guests || 1, li.unitPrice, li.total, li.timeSlot || null]
         );
       }
 
@@ -187,6 +230,8 @@ cartRouter.post("/checkout", async (req, res) => {
         booking: booking.rows[0],
         items: lineItems,
         grossTotal,
+        paymentOption,
+        amountDueKes,
         commissionTotal,
         netTotal: Math.round((grossTotal - commissionTotal) * 100) / 100,
         earnings: platformCommission,
